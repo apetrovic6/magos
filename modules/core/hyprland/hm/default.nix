@@ -86,6 +86,9 @@
         package = self.inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
         portalPackage = self.inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
 
+        configType = "hyprlang";
+
+
         settings = {
           windowrule = let
             size = "size 875 700";
