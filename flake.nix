@@ -137,7 +137,7 @@
     # nixarchy's sops-nix only ever sits in the lock graph and is never
     # evaluated, built, or able to collide.
     nixarchy = {
-      url = "github:olafkfreund/nixarchy/v4.5.0-2";
+      url = "github:olafkfreund/nixarchy/v4.5.0-3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
