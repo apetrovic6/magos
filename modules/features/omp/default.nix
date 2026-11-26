@@ -407,6 +407,15 @@ in {
               reasoning = true;
               input = ["text" "image"];
             }
+            {
+              # phalanx and enginseer, same name and ctxSize. Text only.
+              id = "qwen36-35b-q4";
+              name = "Qwen3.6-35B-A3B IQ4_XS (local, llama-swap)";
+              contextWindow = 131072;
+              maxTokens = 32768;
+              reasoning = true;
+              input = ["text"];
+            }
           ];
         };
       };

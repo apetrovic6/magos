@@ -512,6 +512,16 @@ in {
                 # The server loads the mmproj, so images work.
                 input = ["text" "image"];
               }
+              {
+                # Served on phalanx and enginseer under the same name and
+                # ctxSize. No mmproj is loaded, so text only.
+                id = "qwen36-35b-q4";
+                name = "Qwen3.6-35B-A3B IQ4_XS (local, llama-swap)";
+                contextWindow = 131072;
+                maxTokens = 32768;
+                reasoning = true;
+                input = ["text"];
+              }
             ];
           };
         }
