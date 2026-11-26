@@ -38,11 +38,6 @@
     };
 
     config = mkIf cfg.enable {
-      # home-manager dropped programs.wayprompt (nixpkgs removed the package),
-      # but stylix's wayprompt target still sets it, failing the removed-option
-      # assertion. Drop this once stylix removes the target upstream.
-      home-manager.sharedModules = [{stylix.targets.wayprompt.enable = false;}];
-
       stylix =
         {
           enable = true;
