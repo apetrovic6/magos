@@ -475,6 +475,18 @@ in {
         maxTokens = 32768;
         reasoning = true;
       }
+      {
+        # Strata's strata-inkling engine, SQ-15 pack (omnissiah
+        # machines/phalanx/strata.nix). Vision is loaded, so images work.
+        id = "inkling-2-mini-sq-15";
+        name = "Inkling 2 Mini SQ-15 (local, Strata)";
+        contextWindow = 131072;
+        # Low on purpose: the model card warns it can get stuck in long
+        # reasoning loops, and thinking cannot be fully disabled.
+        maxTokens = 8192;
+        reasoning = true;
+        input = ["text" "image"];
+      }
     ];
 
     # Only CUSTOM (non-built-in) providers belong here. Built-in providers
@@ -483,8 +495,10 @@ in {
     models = {
       providers =
         {
+          # Strata's models are llama-swap entries on :8001 since 2026-11-27
+          # (omnissiah modules/rites/strata); llama-swap starts the one asked for.
           strata = {
-            baseUrl = "http://127.0.0.1:8000/v1";
+            baseUrl = "http://127.0.0.1:8001/v1";
             api = "openai-completions";
             # Strata ignores the value, but pi hides models from /model until
             # it can resolve *some* credential for the provider.
@@ -501,17 +515,6 @@ in {
             api = "openai-completions";
             apiKey = "local";
             models = [
-              {
-                id = "inkling2-mini-q4";
-                name = "Inkling 2 Mini Q4_K_XL (local, llama-swap)";
-                contextWindow = 131072;
-                # Deliberately low: the model card warns it can get stuck in
-                # long reasoning loops, and thinking cannot be fully disabled.
-                maxTokens = 8192;
-                reasoning = true;
-                # The server loads the mmproj, so images work.
-                input = ["text" "image"];
-              }
               {
                 # Served on phalanx and enginseer under the same name and
                 # ctxSize. No mmproj is loaded, so text only.
