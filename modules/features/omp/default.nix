@@ -392,9 +392,18 @@ in {
               # strata-inkling, SQ-15 pack, vision loaded.
               id = "inkling-2-mini-sq-15";
               name = "Inkling 2 Mini SQ-15 (local, Strata)";
-              contextWindow = 131072;
+              contextWindow = 262144;
               # Same cap as Qwen; was 8192 for the card's reasoning-loop
               # warning (see pi/default.nix).
+              maxTokens = 32768;
+              reasoning = true;
+              input = ["text" "image"];
+            }
+            {
+              # Tencent Hy4-Flash on strata-hy4 (see pi/default.nix).
+              id = "hy4-flash-sq-64";
+              name = "Hy4-Flash SQ-64 (local, Strata)";
+              contextWindow = 131072;
               maxTokens = 32768;
               reasoning = true;
               input = ["text" "image"];

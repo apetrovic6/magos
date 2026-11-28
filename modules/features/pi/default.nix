@@ -480,11 +480,22 @@ in {
         # machines/phalanx/strata.nix). Vision is loaded, so images work.
         id = "inkling-2-mini-sq-15";
         name = "Inkling 2 Mini SQ-15 (local, Strata)";
-        contextWindow = 131072;
+        contextWindow = 262144;
         # Same cap as Qwen. Was 8192 because the model card warns it can get
         # stuck in long reasoning loops (thinking cannot be fully disabled);
         # raised 2026-11-28 -- a loop now costs up to ~35 min at ~16 tok/s
         # before the cap stops it, so cancel by hand if one runs away.
+        maxTokens = 32768;
+        reasoning = true;
+        input = ["text" "image"];
+      }
+      {
+        # Tencent Hy4-Flash (220B, 12B active) on strata-hy4, SQ-64 pack.
+        # Slow on phalanx (~155 tok/s prompt, ~15 tok/s answer): for when the
+        # bigger model is worth the wait. Vision is loaded.
+        id = "hy4-flash-sq-64";
+        name = "Hy4-Flash SQ-64 (local, Strata)";
+        contextWindow = 131072;
         maxTokens = 32768;
         reasoning = true;
         input = ["text" "image"];
