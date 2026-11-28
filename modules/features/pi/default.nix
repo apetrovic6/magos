@@ -490,6 +490,15 @@ in {
         input = ["text" "image"];
       }
       {
+        # The same engine on enginseer (8 GB card), with the SQ-10 pack.
+        id = "inkling-2-mini-sq-10";
+        name = "Inkling 2 Mini SQ-10 (local, Strata)";
+        contextWindow = 262144;
+        maxTokens = 32768;
+        reasoning = true;
+        input = ["text" "image"];
+      }
+      {
         # Tencent Hy4-Flash (220B, 12B active) on strata-hy4, SQ-64 pack.
         # Slow on phalanx (~155 tok/s prompt, ~15 tok/s answer): for when the
         # bigger model is worth the wait. Vision is loaded.

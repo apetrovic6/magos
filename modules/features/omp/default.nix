@@ -400,6 +400,15 @@ in {
               input = ["text" "image"];
             }
             {
+              # enginseer's Inkling: same engine, SQ-10 pack.
+              id = "inkling-2-mini-sq-10";
+              name = "Inkling 2 Mini SQ-10 (local, Strata)";
+              contextWindow = 262144;
+              maxTokens = 32768;
+              reasoning = true;
+              input = ["text" "image"];
+            }
+            {
               # Tencent Hy4-Flash on strata-hy4 (see pi/default.nix).
               id = "hy4-flash-sq-64";
               name = "Hy4-Flash SQ-64 (local, Strata)";
