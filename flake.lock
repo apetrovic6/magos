@@ -193,6 +193,27 @@
         "type": "github"
       }
     },
+    "codebase-memory-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792186688,
+        "narHash": "sha256-qmLm6jALuPUh6+gSEmWzECWL7AC8HOHAbUHDpYOJlbs=",
+        "owner": "DeusData",
+        "repo": "codebase-memory-mcp",
+        "rev": "a7158ac2f48ca646b4527341b76f930f2aeff87e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "DeusData",
+        "ref": "v0.12.1",
+        "repo": "codebase-memory-mcp",
+        "type": "github"
+      }
+    },
     "connect-hx": {
       "inputs": {
         "flake-parts": "flake-parts",
@@ -2618,6 +2639,7 @@
     },
     "root": {
       "inputs": {
+        "codebase-memory-mcp": "codebase-memory-mcp",
         "connect-hx": "connect-hx",
         "elephant": "elephant",
         "flake-parts": "flake-parts_2",
