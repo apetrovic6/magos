@@ -86,6 +86,7 @@
     # fresh evaluation (CI, a new machine, a tool like auspex) failed. SSH uses the key.
     nautili = {
       url = "git+ssh://git@github.com/devzero-inc/nautili-harness-flake";
+      # url = "github:devzero-inc/nautili-harness-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

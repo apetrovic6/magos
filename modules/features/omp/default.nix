@@ -393,8 +393,9 @@ in {
               id = "inkling-2-mini-sq-15";
               name = "Inkling 2 Mini SQ-15 (local, Strata)";
               contextWindow = 131072;
-              # Low on purpose: the card warns of long reasoning loops.
-              maxTokens = 8192;
+              # Same cap as Qwen; was 8192 for the card's reasoning-loop
+              # warning (see pi/default.nix).
+              maxTokens = 32768;
               reasoning = true;
               input = ["text" "image"];
             }

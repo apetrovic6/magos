@@ -481,9 +481,11 @@ in {
         id = "inkling-2-mini-sq-15";
         name = "Inkling 2 Mini SQ-15 (local, Strata)";
         contextWindow = 131072;
-        # Low on purpose: the model card warns it can get stuck in long
-        # reasoning loops, and thinking cannot be fully disabled.
-        maxTokens = 8192;
+        # Same cap as Qwen. Was 8192 because the model card warns it can get
+        # stuck in long reasoning loops (thinking cannot be fully disabled);
+        # raised 2026-11-28 -- a loop now costs up to ~35 min at ~16 tok/s
+        # before the cap stops it, so cancel by hand if one runs away.
+        maxTokens = 32768;
         reasoning = true;
         input = ["text" "image"];
       }
