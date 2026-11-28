@@ -40,6 +40,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Code-graph MCP server (tree-sitter + SQLite, local, stdio). Tag v0.12.1
+    # reports itself as 0.12.0. Its flake builds without the browser UI.
+    codebase-memory-mcp = {
+      url = "github:DeusData/codebase-memory-mcp/v0.12.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     elephant.url = "github:abenz1267/elephant";
     walker = {
       url = "github:abenz1267/walker";

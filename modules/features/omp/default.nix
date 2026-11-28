@@ -46,10 +46,17 @@
   };
 
   # MCP servers — same as opencode.nix and pi/default.nix
-  ompMcp = {
+  ompMcp = cbmPkg: {
     mcpServers = {
       kaneo.url = "https://kaneo.ugalabugala.org/api/mcp";
       devenv.url = "http://localhost:9090";
+      # Code graph (tree-sitter + SQLite) of the repo omp runs in, stdio.
+      # The analysis profile keeps the tool surface small: every tool
+      # description costs prompt tokens, which is slow on local models.
+      codebase-memory = {
+        command = "${cbmPkg}/bin/codebase-memory-mcp";
+        args = ["--tool-profile=analysis"];
+      };
     };
   };
 
@@ -362,6 +369,7 @@ in {
     # From llm-agents rather than upstream's own flake, whose Nix build of
     # 18.18.1 fails in omp-native-deps ("`workspace.lints` was not defined").
     ompPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.omp;
+    cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
     # OMP models: only custom (non-built-in) providers. Built-in providers
     # (qwen, anthropic, openai) ship in OMP's catalog — adding them here
@@ -445,7 +453,7 @@ in {
     # Serialize configs to derivations
     ompConfigFile = pkgs.writeText "omp-config.yml" (builtins.toJSON ompConfig);
     ompModelsFile = pkgs.writeText "omp-models.json" (builtins.toJSON ompModels);
-    ompMcpFile = pkgs.writeText "omp-mcp.json" (builtins.toJSON ompMcp);
+    ompMcpFile = pkgs.writeText "omp-mcp.json" (builtins.toJSON (ompMcp cbmPkg));
     ompThemeFile = pkgs.writeText "everforest.json" (builtins.toJSON everforestOmpTheme);
 
     # Reports omp's state to herdr when omp runs in a herdr pane, and is a

@@ -444,6 +444,7 @@ in {
     ...
   }: let
     piPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+    cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
     # The Strata endpoint. IDs must match the `model_name` in Strata's engine
     # config (machines/phalanx/strata.nix -> strata-iq3_xxs.json) exactly, and
@@ -611,6 +612,13 @@ in {
       mcpServers = {
         kaneo.url = "https://kaneo.ugalabugala.org/api/mcp";
         devenv.url = "http://localhost:9090";
+        # Code graph (tree-sitter + SQLite) of the repo pi runs in, stdio.
+        # The analysis profile keeps the tool surface small: every tool
+        # description costs prompt tokens, which is slow on local models.
+        codebase-memory = {
+          command = "${cbmPkg}/bin/codebase-memory-mcp";
+          args = ["--tool-profile=analysis"];
+        };
       };
     };
 
