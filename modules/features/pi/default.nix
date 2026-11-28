@@ -495,7 +495,7 @@ in {
         # bigger model is worth the wait. Vision is loaded.
         id = "hy4-flash-sq-64";
         name = "Hy4-Flash SQ-64 (local, Strata)";
-        contextWindow = 131072;
+        contextWindow = 262144;
         maxTokens = 32768;
         reasoning = true;
         input = ["text" "image"];

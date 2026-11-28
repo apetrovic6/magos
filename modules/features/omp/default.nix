@@ -403,7 +403,7 @@ in {
               # Tencent Hy4-Flash on strata-hy4 (see pi/default.nix).
               id = "hy4-flash-sq-64";
               name = "Hy4-Flash SQ-64 (local, Strata)";
-              contextWindow = 131072;
+              contextWindow = 262144;
               maxTokens = 32768;
               reasoning = true;
               input = ["text" "image"];
