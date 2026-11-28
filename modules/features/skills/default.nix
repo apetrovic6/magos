@@ -16,6 +16,11 @@
     # herdr pane, a new terminal) on the session's account, via claude-as
     # (modules/features/claude-accounts).
     claude-accounts = ../claude-accounts/skill;
+
+    # Structural search and rewrite with ast-grep (Rust, Nix, ...). The CLI
+    # comes from the project devshells or `nix run nixpkgs#ast-grep`; no MCP
+    # server, since ast-grep-mcp is search-only and every agent has a shell.
+    ast-grep = ./ast-grep;
   };
 in {
   # Installs the skills for every agent at once:
