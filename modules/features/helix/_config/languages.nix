@@ -16,18 +16,18 @@
     {
       name = "nix";
       language-servers = ["nixd"];
-      # nixfmt by default, as magos's own treefmt. `-` makes it read the
-      # buffer on stdin and write the result to stdout, which is the contract
-      # Helix expects (a bare `nixfmt` does the same but is deprecated). A
-      # repository on another formatter sets it in its .helix/languages.toml
-      # (omnissiah: alejandra).
+      # nixfmt, the formatter of every repository here (magos, omnissiah, the
+      # rust-app-template: `nix fmt`). `-` makes it read the buffer on stdin
+      # and write the result to stdout, which is the contract Helix expects
+      # (a bare `nixfmt` does the same but is deprecated). A repository on
+      # another formatter can set it in its .helix/languages.toml.
       #
-      # Never give a formatter a PATH here. With `args = ["."]` alejandra
-      # ignores stdin, rewrites every .nix file under the cwd in place, and
-      # prints a `Formatted: <path>` line per changed file to stdout. Helix
-      # then takes that as the new buffer, so saving any .nix file replaces it
-      # with the name of some *other* file. It destroyed a 190-line file that
-      # way. alejandra's stdin mode is `-`.
+      # Never give a formatter a PATH here. With `args = ["."]` alejandra (the
+      # formatter before nixfmt) ignored stdin, rewrote every .nix file under
+      # the cwd in place, and printed a `Formatted: <path>` line per changed
+      # file to stdout. Helix then took that as the new buffer, so saving any
+      # .nix file replaced it with the name of some *other* file. It destroyed
+      # a 190-line file that way.
       formatter = {
         command = "nixfmt";
         args = ["-"];
