@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (git config blame.ignoreRevsFile
+# .git-blame-ignore-revs; Forgejo and GitHub read it themselves).
+
+# style: format with nixfmt
+9222055109199a086357fefd248d228ce0afeeb0
