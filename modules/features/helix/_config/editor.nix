@@ -5,7 +5,8 @@
   # the configuration installs a wrapped build of it (see modules/features/foot.nix),
   # which is also what niri spawns.
   terminalPkg,
-}: {
+}:
+{
   editor = {
     bufferline = "multiple";
     color-modes = true;
@@ -24,7 +25,9 @@
     completion-timeout = 5;
     line-number = "relative";
     mouse = true;
-    inline-diagnostics = {cursor-line = "hint";};
+    inline-diagnostics = {
+      cursor-line = "hint";
+    };
     cursorline = true;
     cursor-shape = {
       insert = "bar";
@@ -71,8 +74,19 @@
     };
 
     statusline = {
-      left = ["mode" "spinner" "file-name"];
-      right = ["diagnostics" "selections" "position" "file-encoding" "file-line-ending" "file-type"];
+      left = [
+        "mode"
+        "spinner"
+        "file-name"
+      ];
+      right = [
+        "diagnostics"
+        "selections"
+        "position"
+        "file-encoding"
+        "file-line-ending"
+        "file-type"
+      ];
       separator = "│";
     };
   };

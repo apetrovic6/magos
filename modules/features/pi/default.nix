@@ -2,7 +2,8 @@
   self,
   inputs,
   ...
-}: let
+}:
+let
   c = self.lib.colors.everforest-dark-soft;
 
   # Pi themes are flat JSON: `vars` names colors, `colors` points UI roles at
@@ -123,19 +124,22 @@
   providers = {
     qwen = {
       envVar = "QWEN_TOKEN_PLAN_API_KEY";
-      patterns = ["qwen-token-plan/*" "qwen-token-plan-individual/*"];
+      patterns = [
+        "qwen-token-plan/*"
+        "qwen-token-plan-individual/*"
+      ];
     };
     anthropic = {
       envVar = "ANTHROPIC_API_KEY";
-      patterns = ["anthropic/*"];
+      patterns = [ "anthropic/*" ];
     };
     openai = {
       envVar = "OPENAI_API_KEY";
-      patterns = ["openai/*"];
+      patterns = [ "openai/*" ];
     };
     deepseek = {
       envVar = "DEEPSEEK_API_KEY";
-      patterns = ["deepseek/*"];
+      patterns = [ "deepseek/*" ];
     };
   };
 
@@ -147,7 +151,7 @@
   #     apiKey = "\${MY_LLM_API_KEY}";
   #     models = [ { id = "my-model"; ... } ];
   #   };
-  customProviderModels = {};
+  customProviderModels = { };
 
   # ── Ambient cloud credentials ───────────────────────────────────────
   #
@@ -197,7 +201,8 @@
       "CLOUDFLARE_ACCOUNT_ID"
     ];
   };
-in {
+in
+{
   # ── NixOS module ─────────────────────────────────────────────────────
   #
   # Usage in omnissiah (e.g. stc/workstation.nix or a machine config):
@@ -223,301 +228,322 @@ in {
   # `.pi-wrapped_` and silently DROP the outer --run payload.
   #
   # No overlay needed — the module owns the whole lifecycle.
-  flake.nixosModules.pi = {
-    lib,
-    config,
-    pkgs,
-    ...
-  }: let
-    cfg = config.magos.agents.pi;
+  flake.nixosModules.pi =
+    {
+      lib,
+      config,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.magos.agents.pi;
 
-    # Filter enabled keys — only non-null values produce wrapper lines.
-    enabledKeys = lib.filterAttrs (_: v: v != null) cfg.apiKeys;
+      # Filter enabled keys — only non-null values produce wrapper lines.
+      enabledKeys = lib.filterAttrs (_: v: v != null) cfg.apiKeys;
 
-    # Build the secret-sourcing shell snippet from enabled keys.
-    sourceSnippet = lib.concatStringsSep "\n" (
-      lib.mapAttrsToList (
-        name: path: let
-          envVar = providers.${name}.envVar;
-        in ''[ -r "${toString path}" ] && export ${envVar}="$(< "${toString path}")"''
-      )
-      enabledKeys
-    );
+      # Build the secret-sourcing shell snippet from enabled keys.
+      sourceSnippet = lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (
+          name: path:
+          let
+            envVar = providers.${name}.envVar;
+          in
+          ''[ -r "${toString path}" ] && export ${envVar}="$(< "${toString path}")"''
+        ) enabledKeys
+      );
 
-    # enabledModels: a WHITELIST that filters pi's /model picker and Ctrl+P
-    # cycling. Derived from which apiKeys.* are configured; override the
-    # option to customise.
-    #
-    # Strata always qualifies (dummy "local" key baked into models.json).
-    # Built-in providers are added only when their apiKey path is set, so an
-    # unconfigured provider never triggers a "No models match" warning.
-    enabledModels =
-      if cfg.enabledModels != null
-      then cfg.enabledModels
-      else
-        ["strata/*" "llama-swap/*"]
-        ++ builtins.concatMap (name: providers.${name}.patterns) (builtins.attrNames enabledKeys)
-        ++ cfg.extraEnabledModels;
+      # enabledModels: a WHITELIST that filters pi's /model picker and Ctrl+P
+      # cycling. Derived from which apiKeys.* are configured; override the
+      # option to customise.
+      #
+      # Strata always qualifies (dummy "local" key baked into models.json).
+      # Built-in providers are added only when their apiKey path is set, so an
+      # unconfigured provider never triggers a "No models match" warning.
+      enabledModels =
+        if cfg.enabledModels != null then
+          cfg.enabledModels
+        else
+          [
+            "strata/*"
+            "llama-swap/*"
+          ]
+          ++ builtins.concatMap (name: providers.${name}.patterns) (builtins.attrNames enabledKeys)
+          ++ cfg.extraEnabledModels;
 
-    enabledModelsJson = builtins.toJSON enabledModels;
+      enabledModelsJson = builtins.toJSON enabledModels;
 
-    # The whitelist is passed to jq via a store FILE, never as an inline
-    # literal. The whole --run payload is single-quoted, so embedding a
-    # single-quoted JSON string inside it closes the outer quote early and
-    # makeWrapper silently discards the ENTIRE payload (the wrapper builds
-    # fine but contains no --run block). `$(< file)` avoids nested quoting.
-    enabledModelsFile = pkgs.writeText "pi-enabled-models.json" enabledModelsJson;
+      # The whitelist is passed to jq via a store FILE, never as an inline
+      # literal. The whole --run payload is single-quoted, so embedding a
+      # single-quoted JSON string inside it closes the outer quote early and
+      # makeWrapper silently discards the ENTIRE payload (the wrapper builds
+      # fine but contains no --run block). `$(< file)` avoids nested quoting.
+      enabledModelsFile = pkgs.writeText "pi-enabled-models.json" enabledModelsJson;
 
-    # The base package exposes its unwrapped upstream binary and config file
-    # paths via passthru, so this module can build ONE wrapper instead of
-    # nesting a second wrapProgram on top of the base wrapper.
-    #
-    # Why this matters: `symlinkJoin { paths = [cfg.package]; }` makes
-    # $out/bin/pi a symlink to a file that is ALREADY a wrapper script.
-    # Running wrapProgram over that produces makeWrapper's collision-renamed
-    # `.pi-wrapped_` inner script and silently DROPS the outer --run payload
-    # — which is why PI_ENABLED_MODELS was never exported and the jq patch
-    # never fired. Wrapping the unwrapped binary avoids the nesting entirely.
-    base = cfg.package;
-    unwrappedPi = base.passthru.unwrapped or base;
-    configFiles = base.passthru.configFiles or null;
+      # The base package exposes its unwrapped upstream binary and config file
+      # paths via passthru, so this module can build ONE wrapper instead of
+      # nesting a second wrapProgram on top of the base wrapper.
+      #
+      # Why this matters: `symlinkJoin { paths = [cfg.package]; }` makes
+      # $out/bin/pi a symlink to a file that is ALREADY a wrapper script.
+      # Running wrapProgram over that produces makeWrapper's collision-renamed
+      # `.pi-wrapped_` inner script and silently DROPS the outer --run payload
+      # — which is why PI_ENABLED_MODELS was never exported and the jq patch
+      # never fired. Wrapping the unwrapped binary avoids the nesting entirely.
+      base = cfg.package;
+      unwrappedPi = base.passthru.unwrapped or base;
+      configFiles = base.passthru.configFiles or null;
 
-    # Config symlink setup — only when the base package exposes its files.
-    configSetupSnippet =
-      if configFiles == null
-      then ""
-      else ''
-        d="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-        mkdir -p "$d"
-        ln -sfn ${configFiles.settings} "$d/settings.json"
-        ln -sfn ${configFiles.models} "$d/models.json"
-        ln -sfn ${configFiles.mcp} "$d/mcp.json"
-      '';
+      # Config symlink setup — only when the base package exposes its files.
+      configSetupSnippet =
+        if configFiles == null then
+          ""
+        else
+          ''
+            d="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+            mkdir -p "$d"
+            ln -sfn ${configFiles.settings} "$d/settings.json"
+            ln -sfn ${configFiles.models} "$d/models.json"
+            ln -sfn ${configFiles.mcp} "$d/mcp.json"
+          '';
 
-    # Unset ambient cloud credentials for the providers listed in
-    # blockAmbientCredentials, so pi stops treating them as authenticated
-    # and drops their models from the /model picker.
-    blockSnippet = lib.concatStringsSep "\n" (
-      builtins.concatMap (
-        provider: map (v: "unset ${v} 2>/dev/null || true") ambientCredentials.${provider}
-      )
-      cfg.blockAmbientCredentials
-    );
+      # Unset ambient cloud credentials for the providers listed in
+      # blockAmbientCredentials, so pi stops treating them as authenticated
+      # and drops their models from the /model picker.
+      blockSnippet = lib.concatStringsSep "\n" (
+        builtins.concatMap (
+          provider: map (v: "unset ${v} 2>/dev/null || true") ambientCredentials.${provider}
+        ) cfg.blockAmbientCredentials
+      );
 
-    wrappedPi = pkgs.symlinkJoin {
-      name = "pi-magos";
-      paths = [unwrappedPi];
-      nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = ''
-        wrapProgram $out/bin/pi --run '
-          # 1. Drop ambient cloud credentials for blocked providers so they
-          #    do not clutter the /model picker.
-          ${blockSnippet}
+      wrappedPi = pkgs.symlinkJoin {
+        name = "pi-magos";
+        paths = [ unwrappedPi ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/pi --run '
+            # 1. Drop ambient cloud credentials for blocked providers so they
+            #    do not clutter the /model picker.
+            ${blockSnippet}
 
-          # 2. Export API keys from the configured secret files.
-          ${sourceSnippet}
+            # 2. Export API keys from the configured secret files.
+            ${sourceSnippet}
 
-          # 3. Manual override: ~/.config/pi/secrets.env (KEY=value per line).
-          _pi_manual="$HOME/.config/pi/secrets.env"
-          if [ -f "$_pi_manual" ]; then
-            set -a; . "$_pi_manual"; set +a
-          fi
+            # 3. Manual override: ~/.config/pi/secrets.env (KEY=value per line).
+            _pi_manual="$HOME/.config/pi/secrets.env"
+            if [ -f "$_pi_manual" ]; then
+              set -a; . "$_pi_manual"; set +a
+            fi
 
-          # 4. Link generated config into the (writable) agent dir.
-          ${configSetupSnippet}
+            # 4. Link generated config into the (writable) agent dir.
+            ${configSetupSnippet}
 
-          # 5. Patch enabledModels (scopes startup selection + Ctrl+P cycling;
-          #    it does NOT filter the /model picker). Runs AFTER the symlink
-          #    above so settings.json exists; mv replaces the symlink with a
-          #    real file.
-          d="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-          if [ -f "$d/settings.json" ]; then
-            ${pkgs.jq}/bin/jq --argjson em "$(< ${enabledModelsFile})" \
-              ".enabledModels = \$em" \
-              "$d/settings.json" > "$d/settings.json.tmp" \
-              && mv "$d/settings.json.tmp" "$d/settings.json"
-          fi
-        '
-      '';
-    };
-  in {
-    options.magos.agents.pi = {
-      enable = lib.mkEnableOption "pi coding agent with declarative API key injection";
-
-      package = lib.mkOption {
-        type = lib.types.package;
-        default = self.packages.${pkgs.stdenv.hostPlatform.system}.pi;
-        defaultText = lib.literalExpression "self.packages.\${system}.pi";
-        description = ''
-          Base pi package to wrap. Includes config symlinks, themes, models,
-          and extensions. The module wraps this with secret sourcing and
-          adds it to environment.systemPackages when `enable` is true.
-          Override only if you need a custom pi build.
+            # 5. Patch enabledModels (scopes startup selection + Ctrl+P cycling;
+            #    it does NOT filter the /model picker). Runs AFTER the symlink
+            #    above so settings.json exists; mv replaces the symlink with a
+            #    real file.
+            d="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+            if [ -f "$d/settings.json" ]; then
+              ${pkgs.jq}/bin/jq --argjson em "$(< ${enabledModelsFile})" \
+                ".enabledModels = \$em" \
+                "$d/settings.json" > "$d/settings.json.tmp" \
+                && mv "$d/settings.json.tmp" "$d/settings.json"
+            fi
+          '
         '';
       };
+    in
+    {
+      options.magos.agents.pi = {
+        enable = lib.mkEnableOption "pi coding agent with declarative API key injection";
 
-      enabledModels = lib.mkOption {
-        type = lib.types.nullOr (lib.types.listOf lib.types.str);
-        default = null;
-        example = ["strata/*" "qwen-token-plan/*"];
-        description = ''
-          Whitelist of model patterns shown in `/model` and used for Ctrl+P
-          cycling. When `null` (the default) it is derived automatically:
-          `strata/*` plus the real pi provider IDs of every configured
-          `apiKeys.*` entry.
+        package = lib.mkOption {
+          type = lib.types.package;
+          default = self.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+          defaultText = lib.literalExpression "self.packages.\${system}.pi";
+          description = ''
+            Base pi package to wrap. Includes config symlinks, themes, models,
+            and extensions. The module wraps this with secret sourcing and
+            adds it to environment.systemPackages when `enable` is true.
+            Override only if you need a custom pi build.
+          '';
+        };
 
-          Set this to override the derived list. Patterns use pi's `--models`
-          format: exact IDs, fuzzy matches, or `provider/*` globs. Listing a
-          provider with no resolvable credentials produces a
-          "No models match pattern" warning.
-        '';
-      };
+        enabledModels = lib.mkOption {
+          type = lib.types.nullOr (lib.types.listOf lib.types.str);
+          default = null;
+          example = [
+            "strata/*"
+            "qwen-token-plan/*"
+          ];
+          description = ''
+            Whitelist of model patterns shown in `/model` and used for Ctrl+P
+            cycling. When `null` (the default) it is derived automatically:
+            `strata/*` plus the real pi provider IDs of every configured
+            `apiKeys.*` entry.
 
-      extraEnabledModels = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [];
-        example = ["openai-codex/*"];
-        description = ''
-          Extra patterns appended to the derived enabledModels whitelist
-          (ignored when `enabledModels` is set explicitly). Use for
-          OAuth-login providers such as `openai-codex` (ChatGPT `/login`):
-          they have no apiKeys entry, so the derived list would otherwise
-          hide all of their models.
-        '';
-      };
+            Set this to override the derived list. Patterns use pi's `--models`
+            format: exact IDs, fuzzy matches, or `provider/*` globs. Listing a
+            provider with no resolvable credentials produces a
+            "No models match pattern" warning.
+          '';
+        };
 
-      blockAmbientCredentials = lib.mkOption {
-        type = lib.types.listOf (lib.types.enum (builtins.attrNames ambientCredentials));
-        default = [];
-        example = ["amazon-bedrock" "google-vertex-ai"];
-        description = ''
-          Cloud providers whose ambient credentials should be unset before pi
-          starts, so their models disappear from the `/model` picker.
+        extraEnabledModels = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "openai-codex/*" ];
+          description = ''
+            Extra patterns appended to the derived enabledModels whitelist
+            (ignored when `enabledModels` is set explicitly). Use for
+            OAuth-login providers such as `openai-codex` (ChatGPT `/login`):
+            they have no apiKeys entry, so the derived list would otherwise
+            hide all of their models.
+          '';
+        };
 
-          pi treats a provider as authenticated when it can resolve ambient
-          cloud credentials — e.g. merely having `AWS_PROFILE` exported makes
-          every Amazon Bedrock model appear. `enabledModels` cannot suppress
-          this (it only scopes startup selection and Ctrl+P cycling).
+        blockAmbientCredentials = lib.mkOption {
+          type = lib.types.listOf (lib.types.enum (builtins.attrNames ambientCredentials));
+          default = [ ];
+          example = [
+            "amazon-bedrock"
+            "google-vertex-ai"
+          ];
+          description = ''
+            Cloud providers whose ambient credentials should be unset before pi
+            starts, so their models disappear from the `/model` picker.
 
-          WARNING: this unsets the variables for pi's whole process tree, so
-          pi's `bash` tool — and `terraform` / `aws` / `gcloud` / `kubectl`
-          run through it — loses those credentials too. Only list providers
-          you never call from pi.
+            pi treats a provider as authenticated when it can resolve ambient
+            cloud credentials — e.g. merely having `AWS_PROFILE` exported makes
+            every Amazon Bedrock model appear. `enabledModels` cannot suppress
+            this (it only scopes startup selection and Ctrl+P cycling).
 
-          Available: ${lib.concatStringsSep ", " (builtins.attrNames ambientCredentials)}.
-        '';
-      };
+            WARNING: this unsets the variables for pi's whole process tree, so
+            pi's `bash` tool — and `terraform` / `aws` / `gcloud` / `kubectl`
+            run through it — loses those credentials too. Only list providers
+            you never call from pi.
 
-      apiKeys =
-        lib.mapAttrs (
+            Available: ${lib.concatStringsSep ", " (builtins.attrNames ambientCredentials)}.
+          '';
+        };
+
+        apiKeys = lib.mapAttrs (
           name: providerDef:
-            lib.mkOption {
-              type = lib.types.nullOr (lib.types.either lib.types.path lib.types.str);
-              default = null;
-              example = "/run/secrets/pi-api-keys/qwen-api-key";
-              description = ''
-                Path to a file containing the ${name} API key. Read at runtime
-                and exported as `$${providerDef.envVar}`, which pi (and omp)
-                pick up from the environment. For built-in providers, pi already
-                knows the base URL, API type, and model catalog — only the key
-                is needed.
+          lib.mkOption {
+            type = lib.types.nullOr (lib.types.either lib.types.path lib.types.str);
+            default = null;
+            example = "/run/secrets/pi-api-keys/qwen-api-key";
+            description = ''
+              Path to a file containing the ${name} API key. Read at runtime
+              and exported as `$${providerDef.envVar}`, which pi (and omp)
+              pick up from the environment. For built-in providers, pi already
+              knows the base URL, API type, and model catalog — only the key
+              is needed.
 
-                Typically pointed at a sops-nix secret path from
-                `clan.core.vars.generators`, but any readable file works.
-              '';
-            }
-        )
-        providers;
-    };
+              Typically pointed at a sops-nix secret path from
+              `clan.core.vars.generators`, but any readable file works.
+            '';
+          }
+        ) providers;
+      };
 
-    config = lib.mkIf cfg.enable {
-      # The module owns installation — no overlay needed.
-      environment.systemPackages = [wrappedPi];
+      config = lib.mkIf cfg.enable {
+        # The module owns installation — no overlay needed.
+        environment.systemPackages = [ wrappedPi ];
+      };
     };
-  };
 
   # ── Base package: config symlinks, models, themes ────────────────────
-  perSystem = {
-    self',
-    pkgs,
-    lib,
-    ...
-  }: let
-    piPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
-    cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  perSystem =
+    {
+      self',
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      piPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+      cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
-    # The Strata endpoint. IDs must match the `model_name` in Strata's engine
-    # config (machines/phalanx/strata.nix -> strata-iq3_xxs.json) exactly, and
-    # contextWindow must stay in sync with its --max-context -- pi has no
-    # metadata for a custom endpoint.
-    #
-    # Strata's server actually accepts any model name on /v1/chat/completions
-    # (it serves exactly one model), but the real id is used here so /model and
-    # the logs name what is really running.
-    #
-    # maxTokens is the per-response OUTPUT cap, sent as max_tokens. Nothing
-    # downstream sets a limit of its own, so this value alone decides when
-    # generation stops; hitting it returns finish_reason "length" and pi ends
-    # the run with "Response was truncated before completion." It only compacts
-    # and retries when a response is cut BELOW the limit (its context-overflow
-    # signal), so an exact hit is terminal. 8192 was too small for a reasoning
-    # model -- a single planning turn spends that in one thinking block
-    # (measured 2026-10-07: four turns at exactly 8192 output, context only
-    # 60-68k of 131072).
-    #
-    # maxTokens does NOT move the compaction threshold. That is
-    # compaction.reserveTokens in `settings` below, a separate budget -- see the
-    # comment there for the interaction between the two.
-    strataModels = [
-      {
-        id = "qwen3.8-flash-next-iq3_xxs";
-        name = "Qwen3.8-Flash-Next IQ3_XXS (local, Strata)";
-        contextWindow = 262144;
-        maxTokens = 32768;
-        reasoning = true;
-      }
-      {
-        # Strata's strata-inkling engine, SQ-15 pack (omnissiah
-        # machines/phalanx/strata.nix). Vision is loaded, so images work.
-        id = "inkling-2-mini-sq-15";
-        name = "Inkling 2 Mini SQ-15 (local, Strata)";
-        contextWindow = 262144;
-        # Same cap as Qwen. Was 8192 because the model card warns it can get
-        # stuck in long reasoning loops (thinking cannot be fully disabled);
-        # raised 2026-11-28 -- a loop now costs up to ~35 min at ~16 tok/s
-        # before the cap stops it, so cancel by hand if one runs away.
-        maxTokens = 32768;
-        reasoning = true;
-        input = ["text" "image"];
-      }
-      {
-        # The same engine on enginseer (8 GB card), with the SQ-10 pack.
-        id = "inkling-2-mini-sq-10";
-        name = "Inkling 2 Mini SQ-10 (local, Strata)";
-        contextWindow = 262144;
-        maxTokens = 32768;
-        reasoning = true;
-        input = ["text" "image"];
-      }
-      {
-        # Tencent Hy4-Flash (220B, 12B active) on strata-hy4, SQ-64 pack.
-        # Slow on phalanx (~155 tok/s prompt, ~15 tok/s answer): for when the
-        # bigger model is worth the wait. Vision is loaded.
-        id = "hy4-flash-sq-64";
-        name = "Hy4-Flash SQ-64 (local, Strata)";
-        contextWindow = 262144;
-        maxTokens = 32768;
-        reasoning = true;
-        input = ["text" "image"];
-      }
-    ];
-
-    # Only CUSTOM (non-built-in) providers belong here. Built-in providers
-    # (qwen, anthropic, openai, etc.) already ship in pi's catalog — adding
-    # them here would shadow it and force us to repeat baseUrl/api/models.
-    models = {
-      providers =
+      # The Strata endpoint. IDs must match the `model_name` in Strata's engine
+      # config (machines/phalanx/strata.nix -> strata-iq3_xxs.json) exactly, and
+      # contextWindow must stay in sync with its --max-context -- pi has no
+      # metadata for a custom endpoint.
+      #
+      # Strata's server actually accepts any model name on /v1/chat/completions
+      # (it serves exactly one model), but the real id is used here so /model and
+      # the logs name what is really running.
+      #
+      # maxTokens is the per-response OUTPUT cap, sent as max_tokens. Nothing
+      # downstream sets a limit of its own, so this value alone decides when
+      # generation stops; hitting it returns finish_reason "length" and pi ends
+      # the run with "Response was truncated before completion." It only compacts
+      # and retries when a response is cut BELOW the limit (its context-overflow
+      # signal), so an exact hit is terminal. 8192 was too small for a reasoning
+      # model -- a single planning turn spends that in one thinking block
+      # (measured 2026-10-07: four turns at exactly 8192 output, context only
+      # 60-68k of 131072).
+      #
+      # maxTokens does NOT move the compaction threshold. That is
+      # compaction.reserveTokens in `settings` below, a separate budget -- see the
+      # comment there for the interaction between the two.
+      strataModels = [
         {
+          id = "qwen3.8-flash-next-iq3_xxs";
+          name = "Qwen3.8-Flash-Next IQ3_XXS (local, Strata)";
+          contextWindow = 262144;
+          maxTokens = 32768;
+          reasoning = true;
+        }
+        {
+          # Strata's strata-inkling engine, SQ-15 pack (omnissiah
+          # machines/phalanx/strata.nix). Vision is loaded, so images work.
+          id = "inkling-2-mini-sq-15";
+          name = "Inkling 2 Mini SQ-15 (local, Strata)";
+          contextWindow = 262144;
+          # Same cap as Qwen. Was 8192 because the model card warns it can get
+          # stuck in long reasoning loops (thinking cannot be fully disabled);
+          # raised 2026-11-28 -- a loop now costs up to ~35 min at ~16 tok/s
+          # before the cap stops it, so cancel by hand if one runs away.
+          maxTokens = 32768;
+          reasoning = true;
+          input = [
+            "text"
+            "image"
+          ];
+        }
+        {
+          # The same engine on enginseer (8 GB card), with the SQ-10 pack.
+          id = "inkling-2-mini-sq-10";
+          name = "Inkling 2 Mini SQ-10 (local, Strata)";
+          contextWindow = 262144;
+          maxTokens = 32768;
+          reasoning = true;
+          input = [
+            "text"
+            "image"
+          ];
+        }
+        {
+          # Tencent Hy4-Flash (220B, 12B active) on strata-hy4, SQ-64 pack.
+          # Slow on phalanx (~155 tok/s prompt, ~15 tok/s answer): for when the
+          # bigger model is worth the wait. Vision is loaded.
+          id = "hy4-flash-sq-64";
+          name = "Hy4-Flash SQ-64 (local, Strata)";
+          contextWindow = 262144;
+          maxTokens = 32768;
+          reasoning = true;
+          input = [
+            "text"
+            "image"
+          ];
+        }
+      ];
+
+      # Only CUSTOM (non-built-in) providers belong here. Built-in providers
+      # (qwen, anthropic, openai, etc.) already ship in pi's catalog — adding
+      # them here would shadow it and force us to repeat baseUrl/api/models.
+      models = {
+        providers = {
           # Strata's models are llama-swap entries on :8001 since 2026-11-27
           # (omnissiah modules/rites/strata); llama-swap starts the one asked for.
           strata = {
@@ -546,169 +572,175 @@ in {
                 contextWindow = 131072;
                 maxTokens = 32768;
                 reasoning = true;
-                input = ["text"];
+                input = [ "text" ];
               }
             ];
           };
         }
         //
-        # Custom (non-built-in) providers from customProviderModels.
-        customProviderModels;
-    };
+          # Custom (non-built-in) providers from customProviderModels.
+          customProviderModels;
+      };
 
-    # `pi install` cannot work here -- it only knows how to append to
-    # settings.json, which is a read-only store symlink, so it reports success
-    # and writes nothing. Extensions are vendored as derivations instead and
-    # listed below; pi resolves absolute paths in `extensions` directly.
-    #
-    # An extension importing only the packages pi supplies to extensions
-    # (@earendil-works/pi-*, typebox) needs no node_modules and vendors as a
-    # plain copy. One with its own npm dependencies needs those resolved into
-    # a nearby node_modules -- buildNpmEnvironment territory, not this helper.
-    mkPiExtension = {
-      name,
-      src,
-      # Subdirectory of src holding the entry point, if not the root.
-      path ? ".",
-    }:
-      pkgs.runCommand "pi-ext-${name}" {} ''
+      # `pi install` cannot work here -- it only knows how to append to
+      # settings.json, which is a read-only store symlink, so it reports success
+      # and writes nothing. Extensions are vendored as derivations instead and
+      # listed below; pi resolves absolute paths in `extensions` directly.
+      #
+      # An extension importing only the packages pi supplies to extensions
+      # (@earendil-works/pi-*, typebox) needs no node_modules and vendors as a
+      # plain copy. One with its own npm dependencies needs those resolved into
+      # a nearby node_modules -- buildNpmEnvironment territory, not this helper.
+      mkPiExtension =
+        {
+          name,
+          src,
+          # Subdirectory of src holding the entry point, if not the root.
+          path ? ".",
+        }:
+        pkgs.runCommand "pi-ext-${name}" { } ''
+          mkdir -p $out
+          cp -r ${src}/${path}/. $out/
+        '';
+
+      # Vendored third-party packages: full package dirs whose own package.json
+      # manifest tells pi which resources to load.
+      webAccess = import ./_packages/web-access.nix { inherit pkgs; };
+      mcpAdapter = import ./_packages/mcp-adapter.nix { inherit pkgs; };
+      babysitter = import ./_packages/babysitter.nix { inherit pkgs; };
+
+      # Extensions written in this repo. Top-level .ts files are discovered
+      # individually; a subdirectory needs an index.ts.
+      magosExtensions = mkPiExtension {
+        name = "magos";
+        src = ./_extensions;
+      };
+
+      # Reports pi's state (working/blocked/idle) to herdr when pi runs in a
+      # herdr pane, and is a no-op outside one. Stands in for `herdr integration
+      # install pi`, which would write into the agent dir's extensions/ -- see
+      # modules/features/herdr/default.nix.
+      herdrExtension = "${self'.packages.herdr-integrations}/pi";
+
+      # MCP servers for pi-mcp-adapter, mirroring the mcp block in
+      # opencode.nix. Pi has no native MCP; the adapter supplies it.
+      #
+      # This lands at <agent dir>/mcp.json, which the adapter ranks above the
+      # shared ~/.config/mcp/mcp.json but below a project .mcp.json and
+      # .pi/mcp.json -- so per-project servers still override these, and
+      # `/mcp disable`, which writes .pi/mcp.json inside the project, keeps
+      # working against a read-only file here.
+      #
+      # `url` covers both of these (StreamableHTTP, falling back to SSE).
+      # Stdio servers take `command`/`args` instead. For an authenticated
+      # endpoint prefer `bearerTokenEnv` over `bearerToken`: everything in this
+      # attrset lands in the world-readable nix store.
+      mcp = {
+        mcpServers = {
+          kaneo.url = "https://kaneo.ugalabugala.org/api/mcp";
+          devenv.url = "http://localhost:9090";
+          # Code graph (tree-sitter + SQLite) of the repo pi runs in, stdio.
+          # The analysis profile keeps the tool surface small: every tool
+          # description costs prompt tokens, which is slow on local models.
+          codebase-memory = {
+            command = "${cbmPkg}/bin/codebase-memory-mcp";
+            args = [ "--tool-profile=analysis" ];
+          };
+        };
+      };
+
+      settings = {
+        defaultProvider = "strata";
+        defaultModel = "qwen3.8-flash-next-iq3_xxs";
+        theme = "everforest";
+        # Resource paths may be absolute, so the theme dir needs no symlink.
+        themes = [ "${themesDir}" ];
+        extensions = [
+          "${magosExtensions}"
+          herdrExtension
+        ];
+        packages = [
+          "${webAccess}"
+          "${mcpAdapter}"
+          "${babysitter}"
+        ];
+        quietStartup = true;
+        enableInstallTelemetry = false;
+
+        # Auto-compaction fires when contextTokens > contextWindow -
+        # reserveTokens, independent of maxTokens (which only caps one reply).
+        # pi's default reserve is 16384, so a 262144-token model compacts at
+        # 245760.
+        #
+        # reserveTokens is TWO budgets behind one number: the trigger above, and
+        # the summarization call's own output limit (capped in turn by the model's
+        # maxTokens). So pushing the trigger later starves the summarizer, and
+        # when the summary runs out of room the run dies with
+        # "Auto-compaction failed: Summarization failed: generation hit the token
+        # cap and the summary is incomplete" -- strictly worse than compacting
+        # early, because a failed summary cannot be retried into existence.
+        #
+        # That is why this is 16384 and not lower. Measured 2026-10-07 on a
+        # 131072 window: summaries ran 17534 then 24025 characters, roughly 5-7k
+        # tokens and GROWING (each one re-summarizes its predecessor). At a
+        # reserve of 8192 the third one hit the cap. 16384 leaves ~2.5x the
+        # largest observed summary.
+        #
+        # keepRecentTokens (pi default 20000) is the knob that has no downside
+        # here: it is how much recent context survives verbatim, so raising it
+        # both keeps more real context AND shrinks the span handed to the
+        # summarizer, which is what actually protects the cap as a session grows.
+        #
+        # The >= 131072 filter is kept even though only one model is listed now:
+        # keepRecentTokens 40000 would exceed a smaller window entirely and no cut
+        # point would ever be found, so a future short-context entry must not pick
+        # these overrides up by accident.
+        compaction.modelOverrides = lib.listToAttrs (
+          map (
+            m:
+            lib.nameValuePair "strata/${m.id}" {
+              reserveTokens = 16384;
+              keepRecentTokens = 40000;
+            }
+          ) (lib.filter (m: m.contextWindow >= 131072) strataModels)
+        );
+
+        # enabledModels is NOT set here — it's injected at runtime by the
+        # base wrapper when PI_ENABLED_MODELS is set by the module wrapper.
+      };
+
+      themesDir = pkgs.runCommand "pi-themes" { } ''
         mkdir -p $out
-        cp -r ${src}/${path}/. $out/
+        cp ${pkgs.writeText "everforest.json" (builtins.toJSON everforest)} $out/everforest.json
       '';
 
-    # Vendored third-party packages: full package dirs whose own package.json
-    # manifest tells pi which resources to load.
-    webAccess = import ./_packages/web-access.nix {inherit pkgs;};
-    mcpAdapter = import ./_packages/mcp-adapter.nix {inherit pkgs;};
-    babysitter = import ./_packages/babysitter.nix {inherit pkgs;};
-
-    # Extensions written in this repo. Top-level .ts files are discovered
-    # individually; a subdirectory needs an index.ts.
-    magosExtensions = mkPiExtension {
-      name = "magos";
-      src = ./_extensions;
-    };
-
-    # Reports pi's state (working/blocked/idle) to herdr when pi runs in a
-    # herdr pane, and is a no-op outside one. Stands in for `herdr integration
-    # install pi`, which would write into the agent dir's extensions/ -- see
-    # modules/features/herdr/default.nix.
-    herdrExtension = "${self'.packages.herdr-integrations}/pi";
-
-    # MCP servers for pi-mcp-adapter, mirroring the mcp block in
-    # opencode.nix. Pi has no native MCP; the adapter supplies it.
-    #
-    # This lands at <agent dir>/mcp.json, which the adapter ranks above the
-    # shared ~/.config/mcp/mcp.json but below a project .mcp.json and
-    # .pi/mcp.json -- so per-project servers still override these, and
-    # `/mcp disable`, which writes .pi/mcp.json inside the project, keeps
-    # working against a read-only file here.
-    #
-    # `url` covers both of these (StreamableHTTP, falling back to SSE).
-    # Stdio servers take `command`/`args` instead. For an authenticated
-    # endpoint prefer `bearerTokenEnv` over `bearerToken`: everything in this
-    # attrset lands in the world-readable nix store.
-    mcp = {
-      mcpServers = {
-        kaneo.url = "https://kaneo.ugalabugala.org/api/mcp";
-        devenv.url = "http://localhost:9090";
-        # Code graph (tree-sitter + SQLite) of the repo pi runs in, stdio.
-        # The analysis profile keeps the tool surface small: every tool
-        # description costs prompt tokens, which is slow on local models.
-        codebase-memory = {
-          command = "${cbmPkg}/bin/codebase-memory-mcp";
-          args = ["--tool-profile=analysis"];
+      settingsFile = pkgs.writeText "settings.json" (builtins.toJSON settings);
+      modelsFile = pkgs.writeText "models.json" (builtins.toJSON models);
+      mcpFile = pkgs.writeText "mcp.json" (builtins.toJSON mcp);
+    in
+    {
+      # Base wrapper: creates config symlinks for standalone use (e.g. `nix run`,
+      # or machines that don't import the NixOS module).
+      #
+      # passthru exposes the unwrapped upstream binary and the generated config
+      # files so the NixOS module can build a SINGLE wrapper around them rather
+      # than nesting a second wrapProgram (which silently drops --run payloads).
+      packages.pi = pkgs.symlinkJoin {
+        name = "pi";
+        paths = [ piPkg ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/pi \
+            --run 'd="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"; mkdir -p "$d" && ln -sfn ${settingsFile} "$d/settings.json" && ln -sfn ${modelsFile} "$d/models.json" && ln -sfn ${mcpFile} "$d/mcp.json"'
+        '';
+        passthru = {
+          unwrapped = piPkg;
+          configFiles = {
+            settings = settingsFile;
+            models = modelsFile;
+            mcp = mcpFile;
+          };
         };
       };
     };
-
-    settings = {
-      defaultProvider = "strata";
-      defaultModel = "qwen3.8-flash-next-iq3_xxs";
-      theme = "everforest";
-      # Resource paths may be absolute, so the theme dir needs no symlink.
-      themes = ["${themesDir}"];
-      extensions = ["${magosExtensions}" herdrExtension];
-      packages = [
-        "${webAccess}"
-        "${mcpAdapter}"
-        "${babysitter}"
-      ];
-      quietStartup = true;
-      enableInstallTelemetry = false;
-
-      # Auto-compaction fires when contextTokens > contextWindow -
-      # reserveTokens, independent of maxTokens (which only caps one reply).
-      # pi's default reserve is 16384, so a 262144-token model compacts at
-      # 245760.
-      #
-      # reserveTokens is TWO budgets behind one number: the trigger above, and
-      # the summarization call's own output limit (capped in turn by the model's
-      # maxTokens). So pushing the trigger later starves the summarizer, and
-      # when the summary runs out of room the run dies with
-      # "Auto-compaction failed: Summarization failed: generation hit the token
-      # cap and the summary is incomplete" -- strictly worse than compacting
-      # early, because a failed summary cannot be retried into existence.
-      #
-      # That is why this is 16384 and not lower. Measured 2026-10-07 on a
-      # 131072 window: summaries ran 17534 then 24025 characters, roughly 5-7k
-      # tokens and GROWING (each one re-summarizes its predecessor). At a
-      # reserve of 8192 the third one hit the cap. 16384 leaves ~2.5x the
-      # largest observed summary.
-      #
-      # keepRecentTokens (pi default 20000) is the knob that has no downside
-      # here: it is how much recent context survives verbatim, so raising it
-      # both keeps more real context AND shrinks the span handed to the
-      # summarizer, which is what actually protects the cap as a session grows.
-      #
-      # The >= 131072 filter is kept even though only one model is listed now:
-      # keepRecentTokens 40000 would exceed a smaller window entirely and no cut
-      # point would ever be found, so a future short-context entry must not pick
-      # these overrides up by accident.
-      compaction.modelOverrides = lib.listToAttrs (
-        map (m:
-          lib.nameValuePair "strata/${m.id}" {
-            reserveTokens = 16384;
-            keepRecentTokens = 40000;
-          })
-        (lib.filter (m: m.contextWindow >= 131072) strataModels)
-      );
-
-      # enabledModels is NOT set here — it's injected at runtime by the
-      # base wrapper when PI_ENABLED_MODELS is set by the module wrapper.
-    };
-
-    themesDir = pkgs.runCommand "pi-themes" {} ''
-      mkdir -p $out
-      cp ${pkgs.writeText "everforest.json" (builtins.toJSON everforest)} $out/everforest.json
-    '';
-
-    settingsFile = pkgs.writeText "settings.json" (builtins.toJSON settings);
-    modelsFile = pkgs.writeText "models.json" (builtins.toJSON models);
-    mcpFile = pkgs.writeText "mcp.json" (builtins.toJSON mcp);
-  in {
-    # Base wrapper: creates config symlinks for standalone use (e.g. `nix run`,
-    # or machines that don't import the NixOS module).
-    #
-    # passthru exposes the unwrapped upstream binary and the generated config
-    # files so the NixOS module can build a SINGLE wrapper around them rather
-    # than nesting a second wrapProgram (which silently drops --run payloads).
-    packages.pi = pkgs.symlinkJoin {
-      name = "pi";
-      paths = [piPkg];
-      nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = ''
-        wrapProgram $out/bin/pi \
-          --run 'd="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"; mkdir -p "$d" && ln -sfn ${settingsFile} "$d/settings.json" && ln -sfn ${modelsFile} "$d/models.json" && ln -sfn ${mcpFile} "$d/mcp.json"'
-      '';
-      passthru = {
-        unwrapped = piPkg;
-        configFiles = {
-          settings = settingsFile;
-          models = modelsFile;
-          mcp = mcpFile;
-        };
-      };
-    };
-  };
 }

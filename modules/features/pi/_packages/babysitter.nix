@@ -13,17 +13,20 @@
 # Its manifest declares both `extensions` and `skills`, which is why this
 # belongs in settings.packages: entered as a bare extensions dir, the skills
 # would be dropped.
-{pkgs}: let
+{ pkgs }:
+let
   pname = "pi-babysitter";
   version = "6.0.3";
 in
-  pkgs.runCommand "${pname}-${version}" {
+pkgs.runCommand "${pname}-${version}"
+  {
     src = pkgs.fetchurl {
       url = "https://registry.npmjs.org/@a5c-ai/babysitter-pi/-/babysitter-pi-${version}.tgz";
       hash = "sha256-TfDxPoZXE0hjjKouasd5wM01W/87y3pKk0K1CAcqT1I=";
     };
     meta.description = "Workflow orchestration for pi";
-  } ''
+  }
+  ''
     mkdir -p $out
     tar -xzf $src --strip-components=1 -C $out
   ''

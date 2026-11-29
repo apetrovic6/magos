@@ -8,22 +8,24 @@
   wlib,
   pkgs,
   ...
-}: let
+}:
+let
   tomlFmtType = wlib.types.structuredValueWith {
     nullable = false;
     typeName = "TOML";
   };
 
-  hasConfig = config.settings != {} || config.extraSettings != "";
+  hasConfig = config.settings != { } || config.extraSettings != "";
 
   relPath = "${config.binName}-config/config.toml";
-in {
-  imports = [wlib.modules.default];
+in
+{
+  imports = [ wlib.modules.default ];
 
   options = {
     settings = lib.mkOption {
       type = tomlFmtType;
-      default = {};
+      default = { };
       example = {
         theme.name = "terminal";
         ui.agent_panel_sort = "priority";
@@ -62,17 +64,16 @@ in {
     };
 
     drv.extraSettings = config.extraSettings;
-    drv.passAsFile = ["extraSettings"];
+    drv.passAsFile = [ "extraSettings" ];
 
     # envDefault rather than env, so `HERDR_CONFIG_PATH=... herdr` still wins
     # when you want to test a config without rebuilding.
-    envDefault.HERDR_CONFIG_PATH =
-      lib.mkIf hasConfig "${placeholder config.outputName}/${relPath}";
+    envDefault.HERDR_CONFIG_PATH = lib.mkIf hasConfig "${placeholder config.outputName}/${relPath}";
 
     # runtimePkgs *suffixes* PATH. That matters more here than for a normal
     # wrapper: every pane herdr spawns inherits this environment, so a prefixed
     # entry would shadow whatever a direnv/devenv shell puts in front of it.
-    runtimePkgs = [pkgs.git];
+    runtimePkgs = [ pkgs.git ];
 
     passthru = lib.optionalAttrs hasConfig {
       generatedConfig = "${config.wrapper.${config.outputName}}/${relPath}";

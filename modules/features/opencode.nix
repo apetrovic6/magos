@@ -2,10 +2,12 @@
   self,
   inputs,
   ...
-}: let
+}:
+let
   defaultTheme = self.lib.colors.everforest-dark-soft;
-in {
-  perSystem = {pkgs, ...}: {
+in
+{
+  perSystem = { pkgs, ... }: {
     packages.opencode = inputs.wrapper-modules.wrappers.opencode.wrap {
       inherit pkgs;
 

@@ -14,7 +14,8 @@
 {
   pkgs,
   terminalPkg,
-}: let
+}:
+let
   inherit (pkgs) lib;
 
   # Resolves the binary to debug from the path of the buffer you are in.
@@ -205,6 +206,7 @@
     printf '%s' "$tty_path"
     exit 0
   '';
-in {
+in
+{
   inherit resolveBinary ensureConsole;
 }

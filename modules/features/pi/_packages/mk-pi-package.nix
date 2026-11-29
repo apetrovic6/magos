@@ -10,7 +10,8 @@
 # into extensions and the docs say not to bundle it -- so dropping every
 # entry that has no integrity both fixes the panic and avoids shipping a
 # second, stale copy of the pi runtime beside the one in the wrapper.
-{pkgs}: {
+{ pkgs }:
+{
   pname,
   version,
   owner,
@@ -31,61 +32,62 @@
   # Paths copied into $out beside node_modules. null copies the whole tree,
   # which is what a package entered through its .ts sources needs.
   keep ? null,
-  meta ? {},
-}: let
-  omitFlags = ["--omit=peer"] ++ pkgs.lib.optional omitDev "--omit=dev";
+  meta ? { },
+}:
+let
+  omitFlags = [ "--omit=peer" ] ++ pkgs.lib.optional omitDev "--omit=dev";
   # Keep the root entry ("") -- it never carries an integrity field.
   lockFilter =
     "select(.key == \"\" or (.value.integrity != null"
     + pkgs.lib.optionalString omitDev " and .value.dev != true"
     + "))";
-  dropSections =
-    "del(.peerDependencies" + pkgs.lib.optionalString omitDev ", .devDependencies" + ")";
+  dropSections = "del(.peerDependencies" + pkgs.lib.optionalString omitDev ", .devDependencies" + ")";
 in
-  pkgs.buildNpmPackage {
-    inherit pname version npmDepsHash meta;
+pkgs.buildNpmPackage {
+  inherit
+    pname
+    version
+    npmDepsHash
+    meta
+    ;
 
-    src = pkgs.fetchFromGitHub {
-      inherit owner repo hash;
-      tag = "v${version}";
-    };
+  src = pkgs.fetchFromGitHub {
+    inherit owner repo hash;
+    tag = "v${version}";
+  };
 
-    postPatch = ''
-      ${pkgs.jq}/bin/jq '.packages |= with_entries(${lockFilter}) | .packages."" |= ${dropSections}' \
-        package-lock.json > package-lock.json.tmp
-      mv package-lock.json.tmp package-lock.json
-      ${pkgs.jq}/bin/jq '${dropSections}' package.json > package.json.tmp
-      mv package.json.tmp package.json
-    '';
+  postPatch = ''
+    ${pkgs.jq}/bin/jq '.packages |= with_entries(${lockFilter}) | .packages."" |= ${dropSections}' \
+      package-lock.json > package-lock.json.tmp
+    mv package-lock.json.tmp package-lock.json
+    ${pkgs.jq}/bin/jq '${dropSections}' package.json > package.json.tmp
+    mv package.json.tmp package.json
+  '';
 
-    npmFlags = omitFlags;
+  npmFlags = omitFlags;
 
-    dontNpmBuild = npmBuildScript == null;
-    dontNpmInstall = true;
+  dontNpmBuild = npmBuildScript == null;
+  dontNpmInstall = true;
+  ${if npmBuildScript != null then "npmBuildScript" else null} = npmBuildScript;
+
+  installPhase = ''
+    runHook preInstall
+    npm prune --omit=dev --omit=peer
+    mkdir -p $out
     ${
-      if npmBuildScript != null
-      then "npmBuildScript"
-      else null
-    } =
-      npmBuildScript;
-
-    installPhase = ''
-      runHook preInstall
-      npm prune --omit=dev --omit=peer
-      mkdir -p $out
-      ${
-        if keep != null
-        then "cp -r ${builtins.concatStringsSep " " keep} node_modules $out/"
-        else ''
+      if keep != null then
+        "cp -r ${builtins.concatStringsSep " " keep} node_modules $out/"
+      else
+        ''
           shopt -s dotglob
           cp -r ./* $out/
         ''
-      }
-      ${pkgs.lib.optionalString (piExtensions != null) ''
-        ${pkgs.jq}/bin/jq '.pi.extensions = ${builtins.toJSON piExtensions}' \
-          $out/package.json > $out/package.json.tmp
-        mv $out/package.json.tmp $out/package.json
-      ''}
-      runHook postInstall
-    '';
-  }
+    }
+    ${pkgs.lib.optionalString (piExtensions != null) ''
+      ${pkgs.jq}/bin/jq '.pi.extensions = ${builtins.toJSON piExtensions}' \
+        $out/package.json > $out/package.json.tmp
+      mv $out/package.json.tmp $out/package.json
+    ''}
+    runHook postInstall
+  '';
+}

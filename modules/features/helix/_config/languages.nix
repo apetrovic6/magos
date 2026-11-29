@@ -5,7 +5,10 @@
       # vscode-restclient convention the format extends.
       name = "http";
       scope = "source.http";
-      file-types = ["http" "connect"];
+      file-types = [
+        "http"
+        "connect"
+      ];
       comment-token = "#";
       injection-regex = "http";
       indent = {
@@ -15,7 +18,7 @@
     }
     {
       name = "nix";
-      language-servers = ["nixd"];
+      language-servers = [ "nixd" ];
       # nixfmt, the formatter of every repository here (magos, omnissiah, the
       # rust-app-template: `nix fmt`). `-` makes it read the buffer on stdin
       # and write the result to stdout, which is the contract Helix expects
@@ -30,19 +33,25 @@
       # a 190-line file that way.
       formatter = {
         command = "nixfmt";
-        args = ["-"];
+        args = [ "-" ];
       };
       auto-format = true;
     }
     {
       name = "yaml";
-      file-types = ["yaml" "yml"];
-      language-servers = ["yaml-language-server"];
+      file-types = [
+        "yaml"
+        "yml"
+      ];
+      language-servers = [ "yaml-language-server" ];
     }
     {
       name = "rust";
-      file-types = ["rs"];
-      language-servers = ["rust-analyzer" "tailwindcss-language-server"];
+      file-types = [ "rs" ];
+      language-servers = [
+        "rust-analyzer"
+        "tailwindcss-language-server"
+      ];
       # Replaces the lldb-dap block helix ships for rust. lldb-dap shows
       # String/Vec/Option as raw internals unless `initCommands` imports
       # rustc's lldb_lookup.py, and that path lives in a toolchain sysroot we
@@ -122,7 +131,7 @@
                 "settings set target.output-path {1}"
                 "settings set target.error-path {1}"
               ];
-              sourceLanguages = ["rust"];
+              sourceLanguages = [ "rust" ];
               initCommands = [
                 ''script import os, sys, shutil, subprocess; _rc = shutil.which("rustc"); _sr = subprocess.run([_rc, "--print", "sysroot"], capture_output=True, text=True).stdout.strip() if _rc else ""; _etc = os.path.join(_sr, "lib/rustlib/etc") if _sr else ""; _lookup = os.path.join(_etc, "lldb_lookup.py") if _etc else ""; sys.path.insert(0, _etc) if _etc else None; lldb.debugger.HandleCommand("command script import " + _lookup) if _lookup and os.path.exists(_lookup) else None''
                 # The visualizer above CRASHES the adapter on a tokio Runtime:
@@ -154,7 +163,7 @@
             args = {
               program = "{0}";
               # What makes codelldb look for the toolchain's visualizers at all.
-              sourceLanguages = ["rust"];
+              sourceLanguages = [ "rust" ];
               # ...but its own lookup fails here ("Could not find LLDB data
               # formatters in your Rust toolchain"): it wants
               # $sysroot/lib/rustlib/etc/lldb_commands, and nixpkgs' rustc ships
@@ -203,7 +212,7 @@
       # ss/scm/sld) but attaches no language server to it. The .scm files in this
       # repo are Steel, so point it at Steel's server.
       name = "scheme";
-      language-servers = ["steel-language-server"];
+      language-servers = [ "steel-language-server" ];
     }
     {
       # No `grammar`: Helix 25.07 ships no Cedar tree-sitter grammar, so this
@@ -213,8 +222,11 @@
       scope = "source.cedar";
       # `.cedarschema` too: the schema is what makes the server's validation
       # worth having, and it speaks both.
-      file-types = ["cedar" "cedarschema"];
-      language-servers = ["cedar-language-server"];
+      file-types = [
+        "cedar"
+        "cedarschema"
+      ];
+      language-servers = [ "cedar-language-server" ];
       # `//`, not `#` — from Cedar's own lexer:
       #     r"//[^\n\r]*[\n\r]*" => { },  // Skip `// comments`
       # A `#` would insert something its parser rejects.
@@ -231,10 +243,14 @@
       # reports errors against the right file. It refuses to format without
       # a .ocamlformat in the project.
       name = "ocaml";
-      language-servers = ["ocamllsp"];
+      language-servers = [ "ocamllsp" ];
       formatter = {
         command = "ocamlformat";
-        args = ["-" "--impl" "--name=%{buffer_name}"];
+        args = [
+          "-"
+          "--impl"
+          "--name=%{buffer_name}"
+        ];
       };
       auto-format = true;
 
@@ -257,7 +273,7 @@
         name = "ocamlearlybird";
         transport = "stdio";
         command = "ocamlearlybird";
-        args = ["debug"];
+        args = [ "debug" ];
         templates = [
           {
             name = "bytecode";
@@ -283,10 +299,14 @@
     }
     {
       name = "ocaml-interface";
-      language-servers = ["ocamllsp"];
+      language-servers = [ "ocamllsp" ];
       formatter = {
         command = "ocamlformat";
-        args = ["-" "--intf" "--name=%{buffer_name}"];
+        args = [
+          "-"
+          "--intf"
+          "--name=%{buffer_name}"
+        ];
       };
       auto-format = true;
     }
@@ -301,7 +321,7 @@
       # matches on; the `name` is not consulted.
       name = "rstml";
       scope = "source.rstml";
-      file-types = [];
+      file-types = [ ];
       injection-regex = "rstml";
       grammar = "rstml";
       indent = {
@@ -330,7 +350,7 @@
 
   language-server.yaml-language-server = {
     command = "yaml-language-server";
-    args = ["--stdio"];
+    args = [ "--stdio" ];
     config.yaml = {
       validate = true;
       hover = true;
@@ -347,10 +367,11 @@
           "*namespace*.yaml"
           "*ingress*.yaml"
         ];
-        "https://raw.githubusercontent.com/SchemaStore/schemastore/master/src/schemas/json/kustomization.json" = [
-          "*kustomization.yaml"
-          "*kustomize.yaml"
-        ];
+        "https://raw.githubusercontent.com/SchemaStore/schemastore/master/src/schemas/json/kustomization.json" =
+          [
+            "*kustomization.yaml"
+            "*kustomize.yaml"
+          ];
         "https://raw.githubusercontent.com/argoproj/argo-workflows/master/api/jsonschema/schema.json" = [
           "*workflow*.yaml"
           "*template*.yaml"
@@ -377,7 +398,7 @@
       # rust-analyzer is useful for in a Leptos view.
       #
       # Scoped to `leptos_macro`, so this is inert in a non-Leptos project.
-      procMacro.ignored.leptos_macro = [];
+      procMacro.ignored.leptos_macro = [ ];
 
       # Leptos steers compilation with `csr` / `ssr` / `hydrate` feature flags,
       # and rust-analyzer otherwise only sees the default set — so in an SSR
@@ -403,7 +424,7 @@
   # and `experimental.configFile` is the escape hatch when the search fails.
   language-server.tailwindcss-language-server = {
     command = "tailwindcss-language-server";
-    args = ["--stdio"];
+    args = [ "--stdio" ];
 
     config = {
       # Makes the server read .rs as HTML, which is what gets completion and
@@ -423,9 +444,18 @@
       # nothing for a regex to capture — the tuple form above is the spelling
       # that gets tooling support.
       tailwindCSS.experimental.classRegex = [
-        [''class=\(([^)]*)\)'' ''"([^"]*)"'']
-        [''tw_merge!\(([^)]*)\)'' ''"([^"]*)"'']
-        [''clx!\s*\{([^}]*)\}'' ''"([^"]*)"'']
+        [
+          ''class=\(([^)]*)\)''
+          ''"([^"]*)"''
+        ]
+        [
+          ''tw_merge!\(([^)]*)\)''
+          ''"([^"]*)"''
+        ]
+        [
+          ''clx!\s*\{([^}]*)\}''
+          ''"([^"]*)"''
+        ]
       ];
     };
   };

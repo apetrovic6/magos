@@ -2,7 +2,8 @@
   self,
   inputs,
   ...
-}: let
+}:
+let
   c = self.lib.colors.everforest-dark-soft;
 
   # Sourced by the wrappers below, which run on every launch and may run
@@ -55,7 +56,7 @@
       # description costs prompt tokens, which is slow on local models.
       codebase-memory = {
         command = "${cbmPkg}/bin/codebase-memory-mcp";
-        args = ["--tool-profile=analysis"];
+        args = [ "--tool-profile=analysis" ];
       };
     };
   };
@@ -152,19 +153,22 @@
   sharedProviders = {
     qwen = {
       envVar = "QWEN_TOKEN_PLAN_API_KEY";
-      patterns = ["qwen-token-plan/*" "qwen-token-plan-individual/*"];
+      patterns = [
+        "qwen-token-plan/*"
+        "qwen-token-plan-individual/*"
+      ];
     };
     anthropic = {
       envVar = "ANTHROPIC_API_KEY";
-      patterns = ["anthropic/*"];
+      patterns = [ "anthropic/*" ];
     };
     openai = {
       envVar = "OPENAI_API_KEY";
-      patterns = ["openai/*"];
+      patterns = [ "openai/*" ];
     };
     deepseek = {
       envVar = "DEEPSEEK_API_KEY";
-      patterns = ["deepseek/*"];
+      patterns = [ "deepseek/*" ];
     };
   };
 
@@ -201,7 +205,8 @@
       "CLOUDFLARE_ACCOUNT_ID"
     ];
   };
-in {
+in
+{
   # ── NixOS module ─────────────────────────────────────────────────────
   #
   # OMP piggybacks on pi's apiKeys options since they share the same
@@ -222,289 +227,306 @@ in {
   #   magos.agents.omp.enable = true;   # picks up the same keys
   #
   # The module owns installation — no overlay needed.
-  flake.nixosModules.omp = {
-    lib,
-    config,
-    pkgs,
-    ...
-  }: let
-    cfg = config.magos.agents.omp;
-    piCfg = config.magos.agents.pi;
+  flake.nixosModules.omp =
+    {
+      lib,
+      config,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.magos.agents.omp;
+      piCfg = config.magos.agents.pi;
 
-    # Reuse pi's apiKeys for secret sourcing.
-    enabledKeys = lib.filterAttrs (_: v: v != null) piCfg.apiKeys;
+      # Reuse pi's apiKeys for secret sourcing.
+      enabledKeys = lib.filterAttrs (_: v: v != null) piCfg.apiKeys;
 
-    sourceSnippet = lib.concatStringsSep "\n" (
-      lib.mapAttrsToList (
-        name: path: let
-          envVar = sharedProviders.${name}.envVar;
-        in ''[ -r "${toString path}" ] && export ${envVar}="$(< "${toString path}")"''
-      )
-      enabledKeys
-    );
+      sourceSnippet = lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (
+          name: path:
+          let
+            envVar = sharedProviders.${name}.envVar;
+          in
+          ''[ -r "${toString path}" ] && export ${envVar}="$(< "${toString path}")"''
+        ) enabledKeys
+      );
 
-    enabledModelsJson = builtins.toJSON (
-      ["strata/*" "llama-swap/*"]
-      ++ builtins.concatMap (name: sharedProviders.${name}.patterns) (builtins.attrNames enabledKeys)
-      ++ cfg.extraEnabledModels
-    );
+      enabledModelsJson = builtins.toJSON (
+        [
+          "strata/*"
+          "llama-swap/*"
+        ]
+        ++ builtins.concatMap (name: sharedProviders.${name}.patterns) (builtins.attrNames enabledKeys)
+        ++ cfg.extraEnabledModels
+      );
 
-    # Passed to jq via a store FILE, never an inline literal — the --run
-    # payload is single-quoted, so a nested single-quoted JSON string closes
-    # the outer quote and makeWrapper silently drops the whole payload.
-    enabledModelsFile = pkgs.writeText "omp-enabled-models.json" enabledModelsJson;
+      # Passed to jq via a store FILE, never an inline literal — the --run
+      # payload is single-quoted, so a nested single-quoted JSON string closes
+      # the outer quote and makeWrapper silently drops the whole payload.
+      enabledModelsFile = pkgs.writeText "omp-enabled-models.json" enabledModelsJson;
 
-    # Build ONE wrapper around the unwrapped upstream omp binary. See the pi
-    # module for why nesting wrapProgram over an existing wrapper silently
-    # drops the outer --run payload.
-    base = cfg.package;
-    unwrappedOmp = base.passthru.unwrapped or base;
-    configFiles = base.passthru.configFiles or null;
-    themesDir = base.passthru.themesDir or null;
+      # Build ONE wrapper around the unwrapped upstream omp binary. See the pi
+      # module for why nesting wrapProgram over an existing wrapper silently
+      # drops the outer --run payload.
+      base = cfg.package;
+      unwrappedOmp = base.passthru.unwrapped or base;
+      configFiles = base.passthru.configFiles or null;
+      themesDir = base.passthru.themesDir or null;
 
-    configSetupSnippet =
-      if configFiles == null then
-        ""
-      else ''
-        ${ompInstallFn}
-        mkdir -p "$HOME/.omp/agent/extensions" "$HOME/.omp/themes/everforest"
-        rm -f "$HOME/.omp/agent/models.json"
-        _omp_install ${configFiles.models} "$HOME/.omp/agent/models.yml"
-        _omp_install ${configFiles.mcp} "$HOME/.omp/agent/mcp.json"
-        ${lib.optionalString (configFiles ? herdrExtension) ''
-          _omp_install ${configFiles.herdrExtension} "$HOME/.omp/agent/extensions/herdr-agent-state.ts"
-        ''}
-        _omp_install ${themesDir}/everforest/theme.json "$HOME/.omp/themes/everforest/theme.json"
-      '';
-
-    # Patched from the store copy, so config.yml is never visible without
-    # enabledModels. Without generated config, patch what is already there.
-    configSource =
-      if configFiles == null
-      then ''"$HOME/.omp/agent/config.yml"''
-      else toString configFiles.config;
-
-    blockSnippet = lib.concatStringsSep "\n" (
-      builtins.concatMap (
-        provider: map (v: "unset ${v} 2>/dev/null || true") ambientCredentials.${provider}
-      )
-      piCfg.blockAmbientCredentials
-    );
-
-    wrappedOmp = pkgs.symlinkJoin {
-      name = "omp-magos";
-      paths = [unwrappedOmp];
-      nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = ''
-        wrapProgram $out/bin/omp --run '
-          # 1. Drop ambient cloud credentials for blocked providers.
-          ${blockSnippet}
-
-          # 2. Export API keys from the configured secret files.
-          ${sourceSnippet}
-
-          # 3. Manual override.
-          _pi_manual="$HOME/.config/pi/secrets.env"
-          if [ -f "$_pi_manual" ]; then
-            set -a; . "$_pi_manual"; set +a
-          fi
-
-          # 4. Copy generated config into ~/.omp (real files, so SQLite can
-          #    create agent.db next to them).
-          ${configSetupSnippet}
-
-          # 5. Install config.yml with enabledModels (JSON despite extension).
-          _config="$HOME/.omp/agent/config.yml"
-          if [ -f ${configSource} ]; then
-            _config_tmp="$(mktemp "$_config.XXXXXX")"
-            if ${pkgs.jq}/bin/jq --argjson em "$(< ${enabledModelsFile})" \
-              ".enabledModels = \$em" \
-              ${configSource} > "$_config_tmp"; then
-              chmod 644 "$_config_tmp"
-              mv -f "$_config_tmp" "$_config"
-            else
-              rm -f "$_config_tmp"
-            fi
-          fi
-        '
-      '';
-    };
-  in {
-    options.magos.agents.omp = {
-      enable = lib.mkEnableOption "OMP (Oh My Pi) coding agent";
-
-      package = lib.mkOption {
-        type = lib.types.package;
-        default = self.packages.${pkgs.stdenv.hostPlatform.system}.omp;
-        defaultText = lib.literalExpression "self.packages.\${system}.omp";
-        description = "Base OMP package to wrap with secret sourcing.";
-      };
-
-      extraEnabledModels = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [];
-        example = ["openai-codex/*"];
-        description = ''
-          Extra provider/model patterns appended to the enabledModels
-          whitelist. Use for OAuth-login providers (e.g. `openai-codex` after
-          `/login` with a ChatGPT account): they have no apiKeys entry, so the
-          derived whitelist would otherwise hide all of their models.
-        '';
-      };
-    };
-
-    config = lib.mkIf cfg.enable {
-      # The module owns installation — no overlay needed.
-      environment.systemPackages = [wrappedOmp];
-    };
-  };
-
-  # ── Base package: config, models, themes ─────────────────────────────
-  perSystem = {
-    self',
-    pkgs,
-    lib,
-    ...
-  }: let
-    # From llm-agents rather than upstream's own flake, whose Nix build of
-    # 18.18.1 fails in omp-native-deps ("`workspace.lints` was not defined").
-    ompPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.omp;
-    cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
-
-    # OMP models: only custom (non-built-in) providers. Built-in providers
-    # (qwen, anthropic, openai) ship in OMP's catalog — adding them here
-    # would shadow it and force us to repeat baseUrl/api/models.
-    #
-    # Installed as models.yml (JSON is valid YAML). OMP only migrates
-    # models.json when no models.yml exists, so writing models.json leaves a
-    # stale migrated models.yml winning over every later change here.
-    #
-    # Mirrors strataModels in pi/default.nix -- see the notes there on why the
-    # id must match Strata's model_name and contextWindow its --max-context.
-    ompModels = {
-      providers = {
-        # Strata's models are llama-swap entries on :8001 since 2026-11-27.
-        strata = {
-          baseUrl = "http://127.0.0.1:8001/v1";
-          api = "openai-completions";
-          apiKey = "local";
-          models = [
-            {
-              id = "qwen3.8-flash-next-iq3_xxs";
-              name = "Qwen3.8-Flash-Next IQ3_XXS (local, Strata)";
-              contextWindow = 262144;
-              maxTokens = 32768;
-              reasoning = true;
-            }
-            {
-              # strata-inkling, SQ-15 pack, vision loaded.
-              id = "inkling-2-mini-sq-15";
-              name = "Inkling 2 Mini SQ-15 (local, Strata)";
-              contextWindow = 262144;
-              # Same cap as Qwen; was 8192 for the card's reasoning-loop
-              # warning (see pi/default.nix).
-              maxTokens = 32768;
-              reasoning = true;
-              input = ["text" "image"];
-            }
-            {
-              # enginseer's Inkling: same engine, SQ-10 pack.
-              id = "inkling-2-mini-sq-10";
-              name = "Inkling 2 Mini SQ-10 (local, Strata)";
-              contextWindow = 262144;
-              maxTokens = 32768;
-              reasoning = true;
-              input = ["text" "image"];
-            }
-            {
-              # Tencent Hy4-Flash on strata-hy4 (see pi/default.nix).
-              id = "hy4-flash-sq-64";
-              name = "Hy4-Flash SQ-64 (local, Strata)";
-              contextWindow = 262144;
-              maxTokens = 32768;
-              reasoning = true;
-              input = ["text" "image"];
-            }
-          ];
-        };
-
-        # llama-swap on :8001 (omnissiah machines/phalanx/llama-swap.nix),
-        # for the llama.cpp models. id must match the llama-swap entry name,
-        # and contextWindow its ctxSize.
-        llama-swap = {
-          baseUrl = "http://127.0.0.1:8001/v1";
-          api = "openai-completions";
-          apiKey = "local";
-          models = [
-            {
-              # phalanx and enginseer, same name and ctxSize. Text only.
-              id = "qwen36-35b-q4";
-              name = "Qwen3.6-35B-A3B IQ4_XS (local, llama-swap)";
-              contextWindow = 131072;
-              maxTokens = 32768;
-              reasoning = true;
-              input = ["text"];
-            }
-          ];
-        };
-      };
-    };
-
-    # Serialize configs to derivations
-    ompConfigFile = pkgs.writeText "omp-config.yml" (builtins.toJSON ompConfig);
-    ompModelsFile = pkgs.writeText "omp-models.json" (builtins.toJSON ompModels);
-    ompMcpFile = pkgs.writeText "omp-mcp.json" (builtins.toJSON (ompMcp cbmPkg));
-    ompThemeFile = pkgs.writeText "everforest.json" (builtins.toJSON everforestOmpTheme);
-
-    # Reports omp's state to herdr when omp runs in a herdr pane, and is a
-    # no-op outside one. Installed where `herdr integration install omp` would
-    # put it, so `herdr integration status` sees it as current -- see
-    # modules/features/herdr/default.nix.
-    herdrExtension = "${self'.packages.herdr-integrations}/omp/herdr-agent-state.ts";
-
-    # Theme dir: ~/.omp/themes/everforest/theme.json
-    ompThemesDir = pkgs.symlinkJoin {
-      name = "omp-themes";
-      paths = [];
-      nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = ''
-        mkdir -p $out/everforest
-        cp ${ompThemeFile} $out/everforest/theme.json
-      '';
-    };
-  in {
-    # Base wrapper: copies config files for standalone use (e.g. `nix run`,
-    # or machines that don't import the NixOS module).
-    #
-    # passthru exposes the unwrapped binary, config files and theme dir so the
-    # NixOS module can build a SINGLE wrapper rather than nesting wrapProgram.
-    packages.omp = pkgs.symlinkJoin {
-      name = "omp";
-      paths = [ompPkg];
-      nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = ''
-        wrapProgram $out/bin/omp \
-          --run '
+      configSetupSnippet =
+        if configFiles == null then
+          ""
+        else
+          ''
             ${ompInstallFn}
             mkdir -p "$HOME/.omp/agent/extensions" "$HOME/.omp/themes/everforest"
             rm -f "$HOME/.omp/agent/models.json"
-            _omp_install ${ompConfigFile} "$HOME/.omp/agent/config.yml"
-            _omp_install ${ompModelsFile} "$HOME/.omp/agent/models.yml"
-            _omp_install ${ompMcpFile} "$HOME/.omp/agent/mcp.json"
-            _omp_install ${herdrExtension} "$HOME/.omp/agent/extensions/herdr-agent-state.ts"
-            _omp_install ${ompThemesDir}/everforest/theme.json "$HOME/.omp/themes/everforest/theme.json"
+            _omp_install ${configFiles.models} "$HOME/.omp/agent/models.yml"
+            _omp_install ${configFiles.mcp} "$HOME/.omp/agent/mcp.json"
+            ${lib.optionalString (configFiles ? herdrExtension) ''
+              _omp_install ${configFiles.herdrExtension} "$HOME/.omp/agent/extensions/herdr-agent-state.ts"
+            ''}
+            _omp_install ${themesDir}/everforest/theme.json "$HOME/.omp/themes/everforest/theme.json"
+          '';
+
+      # Patched from the store copy, so config.yml is never visible without
+      # enabledModels. Without generated config, patch what is already there.
+      configSource =
+        if configFiles == null then ''"$HOME/.omp/agent/config.yml"'' else toString configFiles.config;
+
+      blockSnippet = lib.concatStringsSep "\n" (
+        builtins.concatMap (
+          provider: map (v: "unset ${v} 2>/dev/null || true") ambientCredentials.${provider}
+        ) piCfg.blockAmbientCredentials
+      );
+
+      wrappedOmp = pkgs.symlinkJoin {
+        name = "omp-magos";
+        paths = [ unwrappedOmp ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/omp --run '
+            # 1. Drop ambient cloud credentials for blocked providers.
+            ${blockSnippet}
+
+            # 2. Export API keys from the configured secret files.
+            ${sourceSnippet}
+
+            # 3. Manual override.
+            _pi_manual="$HOME/.config/pi/secrets.env"
+            if [ -f "$_pi_manual" ]; then
+              set -a; . "$_pi_manual"; set +a
+            fi
+
+            # 4. Copy generated config into ~/.omp (real files, so SQLite can
+            #    create agent.db next to them).
+            ${configSetupSnippet}
+
+            # 5. Install config.yml with enabledModels (JSON despite extension).
+            _config="$HOME/.omp/agent/config.yml"
+            if [ -f ${configSource} ]; then
+              _config_tmp="$(mktemp "$_config.XXXXXX")"
+              if ${pkgs.jq}/bin/jq --argjson em "$(< ${enabledModelsFile})" \
+                ".enabledModels = \$em" \
+                ${configSource} > "$_config_tmp"; then
+                chmod 644 "$_config_tmp"
+                mv -f "$_config_tmp" "$_config"
+              else
+                rm -f "$_config_tmp"
+              fi
+            fi
           '
-      '';
-      passthru = {
-        unwrapped = ompPkg;
-        themesDir = ompThemesDir;
-        configFiles = {
-          config = ompConfigFile;
-          models = ompModelsFile;
-          mcp = ompMcpFile;
-          inherit herdrExtension;
+        '';
+      };
+    in
+    {
+      options.magos.agents.omp = {
+        enable = lib.mkEnableOption "OMP (Oh My Pi) coding agent";
+
+        package = lib.mkOption {
+          type = lib.types.package;
+          default = self.packages.${pkgs.stdenv.hostPlatform.system}.omp;
+          defaultText = lib.literalExpression "self.packages.\${system}.omp";
+          description = "Base OMP package to wrap with secret sourcing.";
+        };
+
+        extraEnabledModels = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "openai-codex/*" ];
+          description = ''
+            Extra provider/model patterns appended to the enabledModels
+            whitelist. Use for OAuth-login providers (e.g. `openai-codex` after
+            `/login` with a ChatGPT account): they have no apiKeys entry, so the
+            derived whitelist would otherwise hide all of their models.
+          '';
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        # The module owns installation — no overlay needed.
+        environment.systemPackages = [ wrappedOmp ];
+      };
+    };
+
+  # ── Base package: config, models, themes ─────────────────────────────
+  perSystem =
+    {
+      self',
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      # From llm-agents rather than upstream's own flake, whose Nix build of
+      # 18.18.1 fails in omp-native-deps ("`workspace.lints` was not defined").
+      ompPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.omp;
+      cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
+      # OMP models: only custom (non-built-in) providers. Built-in providers
+      # (qwen, anthropic, openai) ship in OMP's catalog — adding them here
+      # would shadow it and force us to repeat baseUrl/api/models.
+      #
+      # Installed as models.yml (JSON is valid YAML). OMP only migrates
+      # models.json when no models.yml exists, so writing models.json leaves a
+      # stale migrated models.yml winning over every later change here.
+      #
+      # Mirrors strataModels in pi/default.nix -- see the notes there on why the
+      # id must match Strata's model_name and contextWindow its --max-context.
+      ompModels = {
+        providers = {
+          # Strata's models are llama-swap entries on :8001 since 2026-11-27.
+          strata = {
+            baseUrl = "http://127.0.0.1:8001/v1";
+            api = "openai-completions";
+            apiKey = "local";
+            models = [
+              {
+                id = "qwen3.8-flash-next-iq3_xxs";
+                name = "Qwen3.8-Flash-Next IQ3_XXS (local, Strata)";
+                contextWindow = 262144;
+                maxTokens = 32768;
+                reasoning = true;
+              }
+              {
+                # strata-inkling, SQ-15 pack, vision loaded.
+                id = "inkling-2-mini-sq-15";
+                name = "Inkling 2 Mini SQ-15 (local, Strata)";
+                contextWindow = 262144;
+                # Same cap as Qwen; was 8192 for the card's reasoning-loop
+                # warning (see pi/default.nix).
+                maxTokens = 32768;
+                reasoning = true;
+                input = [
+                  "text"
+                  "image"
+                ];
+              }
+              {
+                # enginseer's Inkling: same engine, SQ-10 pack.
+                id = "inkling-2-mini-sq-10";
+                name = "Inkling 2 Mini SQ-10 (local, Strata)";
+                contextWindow = 262144;
+                maxTokens = 32768;
+                reasoning = true;
+                input = [
+                  "text"
+                  "image"
+                ];
+              }
+              {
+                # Tencent Hy4-Flash on strata-hy4 (see pi/default.nix).
+                id = "hy4-flash-sq-64";
+                name = "Hy4-Flash SQ-64 (local, Strata)";
+                contextWindow = 262144;
+                maxTokens = 32768;
+                reasoning = true;
+                input = [
+                  "text"
+                  "image"
+                ];
+              }
+            ];
+          };
+
+          # llama-swap on :8001 (omnissiah machines/phalanx/llama-swap.nix),
+          # for the llama.cpp models. id must match the llama-swap entry name,
+          # and contextWindow its ctxSize.
+          llama-swap = {
+            baseUrl = "http://127.0.0.1:8001/v1";
+            api = "openai-completions";
+            apiKey = "local";
+            models = [
+              {
+                # phalanx and enginseer, same name and ctxSize. Text only.
+                id = "qwen36-35b-q4";
+                name = "Qwen3.6-35B-A3B IQ4_XS (local, llama-swap)";
+                contextWindow = 131072;
+                maxTokens = 32768;
+                reasoning = true;
+                input = [ "text" ];
+              }
+            ];
+          };
+        };
+      };
+
+      # Serialize configs to derivations
+      ompConfigFile = pkgs.writeText "omp-config.yml" (builtins.toJSON ompConfig);
+      ompModelsFile = pkgs.writeText "omp-models.json" (builtins.toJSON ompModels);
+      ompMcpFile = pkgs.writeText "omp-mcp.json" (builtins.toJSON (ompMcp cbmPkg));
+      ompThemeFile = pkgs.writeText "everforest.json" (builtins.toJSON everforestOmpTheme);
+
+      # Reports omp's state to herdr when omp runs in a herdr pane, and is a
+      # no-op outside one. Installed where `herdr integration install omp` would
+      # put it, so `herdr integration status` sees it as current -- see
+      # modules/features/herdr/default.nix.
+      herdrExtension = "${self'.packages.herdr-integrations}/omp/herdr-agent-state.ts";
+
+      # Theme dir: ~/.omp/themes/everforest/theme.json
+      ompThemesDir = pkgs.symlinkJoin {
+        name = "omp-themes";
+        paths = [ ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          mkdir -p $out/everforest
+          cp ${ompThemeFile} $out/everforest/theme.json
+        '';
+      };
+    in
+    {
+      # Base wrapper: copies config files for standalone use (e.g. `nix run`,
+      # or machines that don't import the NixOS module).
+      #
+      # passthru exposes the unwrapped binary, config files and theme dir so the
+      # NixOS module can build a SINGLE wrapper rather than nesting wrapProgram.
+      packages.omp = pkgs.symlinkJoin {
+        name = "omp";
+        paths = [ ompPkg ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/omp \
+            --run '
+              ${ompInstallFn}
+              mkdir -p "$HOME/.omp/agent/extensions" "$HOME/.omp/themes/everforest"
+              rm -f "$HOME/.omp/agent/models.json"
+              _omp_install ${ompConfigFile} "$HOME/.omp/agent/config.yml"
+              _omp_install ${ompModelsFile} "$HOME/.omp/agent/models.yml"
+              _omp_install ${ompMcpFile} "$HOME/.omp/agent/mcp.json"
+              _omp_install ${herdrExtension} "$HOME/.omp/agent/extensions/herdr-agent-state.ts"
+              _omp_install ${ompThemesDir}/everforest/theme.json "$HOME/.omp/themes/everforest/theme.json"
+            '
+        '';
+        passthru = {
+          unwrapped = ompPkg;
+          themesDir = ompThemesDir;
+          configFiles = {
+            config = ompConfigFile;
+            models = ompModelsFile;
+            mcp = ompMcpFile;
+            inherit herdrExtension;
+          };
         };
       };
     };
-  };
 }

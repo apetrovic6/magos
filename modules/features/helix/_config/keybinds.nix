@@ -1,10 +1,12 @@
 {
   pkgs,
   terminalPkg,
-}: let
+}:
+let
   lib = pkgs.lib;
-  debug = import ./debug-launch.nix {inherit pkgs terminalPkg;};
-in {
+  debug = import ./debug-launch.nix { inherit pkgs terminalPkg; };
+in
+{
   # Packages needed for keybind commands
   extraPackages = with pkgs; [
     lazygit

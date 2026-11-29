@@ -3,7 +3,8 @@
   lib,
   inputs,
   ...
-}: let
+}:
+let
   # Underscore-prefixed so `import-tree` skips it: this is a nix-wrapper-modules
   # module, not a flake-parts one.
   herdrModule = import ./_module.nix;
@@ -37,10 +38,11 @@
   # wholesale rather than appending.
   settings = lib.mapAttrsRecursive (_: lib.mkDefault) baseSettings;
 
-  makeHerdrPackage = {pkgs}:
+  makeHerdrPackage =
+    { pkgs }:
     inputs.wrapper-modules.lib.evalPackage {
       inherit pkgs settings;
-      imports = [herdrModule];
+      imports = [ herdrModule ];
     };
 
   # Matches what `herdr integration install claude` writes into settings.json.
@@ -58,39 +60,41 @@
   #
   # `herdr integration status` still reports pi and Claude "not installed": it
   # only looks for its own copies at the default paths.
-  makeIntegrations = {pkgs}: let
-    assets = "${pkgs.herdr.src}/src/integration/assets";
+  makeIntegrations =
+    { pkgs }:
+    let
+      assets = "${pkgs.herdr.src}/src/integration/assets";
 
-    # The hook bails out silently (exit 0) when python3 is not on PATH, and
-    # it is not on this system's PATH, so a bare copy registers fine and then
-    # never reports anything.
-    claudeHook = pkgs.writeShellScript "herdr-claude-agent-state" ''
-      export PATH=${pkgs.python3}/bin:$PATH
-      exec ${pkgs.bash}/bin/sh ${assets}/claude/herdr-agent-state.sh "$@"
-    '';
+      # The hook bails out silently (exit 0) when python3 is not on PATH, and
+      # it is not on this system's PATH, so a bare copy registers fine and then
+      # never reports anything.
+      claudeHook = pkgs.writeShellScript "herdr-claude-agent-state" ''
+        export PATH=${pkgs.python3}/bin:$PATH
+        exec ${pkgs.bash}/bin/sh ${assets}/claude/herdr-agent-state.sh "$@"
+      '';
 
-    claudeHooks = builtins.toJSON {
-      hooks.SessionStart = [
-        {
-          matcher = claudeSessionStartMatcher;
-          hooks = [
-            {
-              type = "command";
-              command = "${claudeHook} session";
-              timeout = 10;
-            }
-          ];
-        }
-      ];
-    };
+      claudeHooks = builtins.toJSON {
+        hooks.SessionStart = [
+          {
+            matcher = claudeSessionStartMatcher;
+            hooks = [
+              {
+                type = "command";
+                command = "${claudeHook} session";
+                timeout = 10;
+              }
+            ];
+          }
+        ];
+      };
 
-    claudePluginManifest = builtins.toJSON {
-      name = "herdr-integration";
-      description = "Reports Claude Code session state to herdr";
-      version = pkgs.herdr.version;
-    };
-  in
-    pkgs.runCommand "herdr-integrations-${pkgs.herdr.version}" {} ''
+      claudePluginManifest = builtins.toJSON {
+        name = "herdr-integration";
+        description = "Reports Claude Code session state to herdr";
+        version = pkgs.herdr.version;
+      };
+    in
+    pkgs.runCommand "herdr-integrations-${pkgs.herdr.version}" { } ''
       install -Dm644 ${assets}/pi/herdr-agent-state.ts $out/pi/herdr-agent-state.ts
       install -Dm644 ${assets}/omp/herdr-agent-state.ts $out/omp/herdr-agent-state.ts
 
@@ -102,7 +106,8 @@
       install -Dm644 ${pkgs.writeText "hooks.json" claudeHooks} \
         $out/claude-plugin/hooks/hooks.json
     '';
-in {
+in
+{
   # Exported so the module itself is reusable (and upstreamable) independently
   # of the settings baked in above.
   flake.wrapperModules.herdr = herdrModule;
@@ -113,28 +118,30 @@ in {
   #
   #   imports = [inputs.magos.homeModules.herdr];
   #   magos.herdr.claude.enable = true;
-  flake.homeModules.herdr = {
-    config,
-    lib,
-    pkgs,
-    ...
-  }: {
-    options.magos.herdr.claude.enable = lib.mkEnableOption ''
-      herdr's Claude Code integration, as a Claude Code plugin. Requires
-      `programs.claude-code.enable`. Replaces `herdr integration install
-      claude`: after switching, run `herdr integration uninstall claude` once
-      so the old settings.json entry does not report every session twice
-    '';
+  flake.homeModules.herdr =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      options.magos.herdr.claude.enable = lib.mkEnableOption ''
+        herdr's Claude Code integration, as a Claude Code plugin. Requires
+        `programs.claude-code.enable`. Replaces `herdr integration install
+        claude`: after switching, run `herdr integration uninstall claude` once
+        so the old settings.json entry does not report every session twice
+      '';
 
-    config = lib.mkIf config.magos.herdr.claude.enable {
-      programs.claude-code.plugins.herdr-integration = "${
-        self.packages.${pkgs.stdenv.hostPlatform.system}.herdr-integrations
-      }/claude-plugin";
+      config = lib.mkIf config.magos.herdr.claude.enable {
+        programs.claude-code.plugins.herdr-integration = "${
+          self.packages.${pkgs.stdenv.hostPlatform.system}.herdr-integrations
+        }/claude-plugin";
+      };
     };
-  };
 
-  perSystem = {pkgs, ...}: {
-    packages.herdr = makeHerdrPackage {inherit pkgs;};
-    packages.herdr-integrations = makeIntegrations {inherit pkgs;};
+  perSystem = { pkgs, ... }: {
+    packages.herdr = makeHerdrPackage { inherit pkgs; };
+    packages.herdr-integrations = makeIntegrations { inherit pkgs; };
   };
 }

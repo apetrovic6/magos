@@ -1,4 +1,5 @@
-{inputs, ...}: let
+{ inputs, ... }:
+let
   base16ToMaterial = colors: {
     mSurface = "#${colors.base00}";
     mSurfaceVariant = "#${colors.base01}";
@@ -15,7 +16,8 @@
     mOutline = "#${colors.base02}";
     mShadow = "#000000";
   };
-in {
+in
+{
   flake.lib = {
     colors = {
       everforest-dark-soft = {
@@ -40,70 +42,68 @@ in {
 
     inherit base16ToMaterial;
 
-    makeNoctaliaPackage = {
-      pkgs,
-      colors,
-      wallpaper ? null,
-    }: let
-      noctaliaPkg = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    makeNoctaliaPackage =
+      {
+        pkgs,
+        colors,
+        wallpaper ? null,
+      }:
+      let
+        noctaliaPkg = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
-      configDir = pkgs.runCommand "noctalia-config" {} ''
-        mkdir -p $out/noctalia/palettes
-        cp ${pkgs.writeText "custom.json" (builtins.toJSON (base16ToMaterial colors))} $out/noctalia/palettes/custom.json
-        cp ${pkgs.writeText "noctalia.toml" ''
-          [bar.default]
-          position = "top"
-          auto_hide = true
-          reserve_space = false
-          layer = "top"
-          margin_edge = "3px"
+        configDir = pkgs.runCommand "noctalia-config" { } ''
+          mkdir -p $out/noctalia/palettes
+          cp ${pkgs.writeText "custom.json" (builtins.toJSON (base16ToMaterial colors))} $out/noctalia/palettes/custom.json
+          cp ${pkgs.writeText "noctalia.toml" ''
+            [bar.default]
+            position = "top"
+            auto_hide = true
+            reserve_space = false
+            layer = "top"
+            margin_edge = "3px"
 
-          [wallpaper]
-          enabled = false
+            [wallpaper]
+            enabled = false
 
-          [widget.network]
-          show_label = false
+            [widget.network]
+            show_label = false
 
-          [theme]
-          mode = "dark"
-          source = "community"
-          builtin = "Gruvbox"
-          community_palette = "Everforest"
-          custom_palette = "custom"
+            [theme]
+            mode = "dark"
+            source = "community"
+            builtin = "Gruvbox"
+            community_palette = "Everforest"
+            custom_palette = "custom"
 
 
-          [dock]
-          enabled = false
+            [dock]
+            enabled = false
 
-          [launcher]
-          enabled = true
+            [launcher]
+            enabled = true
 
-          [lockscreen]
-          enabled = true
-          ${
-            if wallpaper != null
-            then ''wallpaper = "${wallpaper}"''
-            else ""
-          }
+            [lockscreen]
+            enabled = true
+            ${if wallpaper != null then ''wallpaper = "${wallpaper}"'' else ""}
 
-          [idle.behavior.lock]
-          timeout = 600
-          command = "noctalia:session lock"
-          enabled = true
+            [idle.behavior.lock]
+            timeout = 600
+            command = "noctalia:session lock"
+            enabled = true
 
-          [idle.behavior.screen-off]
-          timeout = 660
-          command = "noctalia:dpms-off"
-          resume_command = "noctalia:dpms-on"
-          enabled = true
+            [idle.behavior.screen-off]
+            timeout = 660
+            command = "noctalia:dpms-off"
+            resume_command = "noctalia:dpms-on"
+            enabled = true
 
-        ''} $out/noctalia/noctalia.toml
-      '';
-    in
+          ''} $out/noctalia/noctalia.toml
+        '';
+      in
       pkgs.symlinkJoin {
         name = "noctalia";
-        paths = [noctaliaPkg];
-        nativeBuildInputs = [pkgs.makeWrapper];
+        paths = [ noctaliaPkg ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
           wrapProgram $out/bin/noctalia \
             --set NOCTALIA_CONFIG_HOME "${configDir}" \

@@ -1,5 +1,5 @@
-{inputs, ...}: {
-  perSystem = {pkgs, ...}: {
+{ inputs, ... }: {
+  perSystem = { pkgs, ... }: {
     # Nautili is an opencode fork, so the opencode wrapper drives it unchanged:
     # it still reads OPENCODE_CONFIG / OPENCODE_TUI_CONFIG (NT_* are aliases
     # for the OPENCODE_* names) and ships the same built-in themes.

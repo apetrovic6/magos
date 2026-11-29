@@ -53,14 +53,8 @@
         # `settings`, with no file in $HOME and nothing to copy into the flake:
         #   magos.nixarchy.apps.zen.enable = true;
         #   magos.nixarchy.services.syncthing.enable = true;
-        (lib.mkAliasOptionModule
-          [ "magos" "nixarchy" "apps" ]
-          [ "programs" "nixarchy" "apps" ]
-        )
-        (lib.mkAliasOptionModule
-          [ "magos" "nixarchy" "services" ]
-          [ "programs" "nixarchy" "services" ]
-        )
+        (lib.mkAliasOptionModule [ "magos" "nixarchy" "apps" ] [ "programs" "nixarchy" "apps" ])
+        (lib.mkAliasOptionModule [ "magos" "nixarchy" "services" ] [ "programs" "nixarchy" "services" ])
       ];
 
       options.magos.nixarchy = {

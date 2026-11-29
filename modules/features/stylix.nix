@@ -2,44 +2,56 @@
   self,
   inputs,
   ...
-}: {
-  flake.nixosModules.stylix = {
-    pkgs,
-    lib,
-    config,
-    ...
-  }: let
-    inherit (lib) mkIf mkOption mkEnableOption types optionalAttrs;
-    cfg = config.magos.stylix;
-  in {
-    imports = [inputs.stylix.nixosModules.stylix];
+}:
+{
+  flake.nixosModules.stylix =
+    {
+      pkgs,
+      lib,
+      config,
+      ...
+    }:
+    let
+      inherit (lib)
+        mkIf
+        mkOption
+        mkEnableOption
+        types
+        optionalAttrs
+        ;
+      cfg = config.magos.stylix;
+    in
+    {
+      imports = [ inputs.stylix.nixosModules.stylix ];
 
-    options.magos.stylix = {
-      enable = mkEnableOption "Enable Stylix on this system";
+      options.magos.stylix = {
+        enable = mkEnableOption "Enable Stylix on this system";
 
-      # Optional wallpaper; if unset, we won't pass it to Stylix
-      image = mkOption {
-        type = types.nullOr types.path;
-        default = null;
-        description = "Optional wallpaper path for Stylix.";
+        # Optional wallpaper; if unset, we won't pass it to Stylix
+        image = mkOption {
+          type = types.nullOr types.path;
+          default = null;
+          description = "Optional wallpaper path for Stylix.";
+        };
+
+        base16Scheme = mkOption {
+          type = types.nullOr types.str;
+          default = "everforest-dark-soft";
+          description = "Name of the base16 scheme from https://github.com/tinted-theming/schemes/tree/spec-0.11/base16";
+        };
+
+        polarity = mkOption {
+          type = types.enum [
+            "light"
+            "dark"
+          ];
+          default = "dark";
+          description = "Theme polarity.";
+        };
       };
 
-      base16Scheme = mkOption {
-        type = types.nullOr types.str;
-        default = "everforest-dark-soft";
-        description = "Name of the base16 scheme from https://github.com/tinted-theming/schemes/tree/spec-0.11/base16";
-      };
-
-      polarity = mkOption {
-        type = types.enum ["light" "dark"];
-        default = "dark";
-        description = "Theme polarity.";
-      };
-    };
-
-    config = mkIf cfg.enable {
-      stylix =
-        {
+      config = mkIf cfg.enable {
+        stylix = {
           enable = true;
           autoEnable = true;
 
@@ -90,8 +102,8 @@
         // optionalAttrs (cfg.base16Scheme != null) {
           base16Scheme = "${pkgs.base16-schemes}/share/themes/${cfg.base16Scheme}.yaml";
         };
+      };
     };
-  };
 
   # flake.homeModules.stylix = {};
 }

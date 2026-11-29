@@ -1,4 +1,5 @@
-{...}: let
+{ ... }:
+let
   # Agent Skills (a directory holding a SKILL.md), shared by every coding agent
   # magos sets up. Each value is a skill directory; the name is the directory
   # it is installed as, and should match the `name:` in its frontmatter.
@@ -22,7 +23,8 @@
     # server, since ast-grep-mcp is search-only and every agent has a shell.
     ast-grep = ./ast-grep;
   };
-in {
+in
+{
   # Installs the skills for every agent at once:
   #   - ~/.agents/skills/<name>, the shared Agent Skills location, which pi
   #     and omp both discover.
@@ -31,42 +33,44 @@ in {
   #
   #   imports = [inputs.magos.homeModules.skills];
   #   magos.skills.enable = true;
-  flake.homeModules.skills = {
-    config,
-    lib,
-    pkgs,
-    ...
-  }: let
-    cfg = config.magos.skills;
-    skills = mkSkills pkgs // cfg.extra;
-  in {
-    options.magos.skills = {
-      enable = lib.mkEnableOption "the magos Agent Skills for Claude Code, pi and omp";
+  flake.homeModules.skills =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.magos.skills;
+      skills = mkSkills pkgs // cfg.extra;
+    in
+    {
+      options.magos.skills = {
+        enable = lib.mkEnableOption "the magos Agent Skills for Claude Code, pi and omp";
 
-      extra = lib.mkOption {
-        type = lib.types.attrsOf lib.types.path;
-        default = {};
-        example = lib.literalExpression ''{ my-skill = ./skills/my-skill; }'';
-        description = ''
-          More skill directories, installed alongside the magos ones. Each
-          must contain a SKILL.md. A name already in magos replaces it.
-        '';
+        extra = lib.mkOption {
+          type = lib.types.attrsOf lib.types.path;
+          default = { };
+          example = lib.literalExpression "{ my-skill = ./skills/my-skill; }";
+          description = ''
+            More skill directories, installed alongside the magos ones. Each
+            must contain a SKILL.md. A name already in magos replaces it.
+          '';
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        home.file = lib.mapAttrs' (
+          name: path: lib.nameValuePair ".agents/skills/${name}" { source = path; }
+        ) skills;
+
+        programs.claude-code.skills = lib.mkIf config.programs.claude-code.enable skills;
       };
     };
 
-    config = lib.mkIf cfg.enable {
-      home.file = lib.mapAttrs' (name: path:
-        lib.nameValuePair ".agents/skills/${name}" {source = path;})
-      skills;
-
-      programs.claude-code.skills =
-        lib.mkIf config.programs.claude-code.enable skills;
-    };
-  };
-
   # The same set as one directory, one folder per skill, for an agent that
   # takes a skills path instead (`nix build .#agent-skills`).
-  perSystem = {pkgs, ...}: {
+  perSystem = { pkgs, ... }: {
     packages.agent-skills = pkgs.linkFarm "agent-skills" (mkSkills pkgs);
   };
 }

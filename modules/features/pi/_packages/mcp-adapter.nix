@@ -4,8 +4,8 @@
 # Unlike pi-web-access this ships no bundle: its `pi.extensions` manifest
 # points at ./index.ts and pi compiles it through jiti, so the whole source
 # tree is vendored and no build step runs.
-{pkgs}:
-import ./mk-pi-package.nix {inherit pkgs;} {
+{ pkgs }:
+import ./mk-pi-package.nix { inherit pkgs; } {
   pname = "pi-mcp-adapter";
   version = "2.36.0";
   owner = "nicobailon";
