@@ -120,6 +120,22 @@ let
                 perl = gPrev.perl.overrideAttrs (o: {
                   FLAGS = o.FLAGS ++ [ "-std=gnu17" ];
                 });
+                # The haskell scanner's vendored tree_sitter/array.h grows an
+                # array through an `(Array *)` cast and then writes through the
+                # real struct's `int32_t *contents`. That is a strict-aliasing
+                # violation, and gcc 16 at -O3 acts on it: after `array_push`
+                # reallocs the lookahead buffer it stores the next character
+                # through the *old* pointer, into freed memory. glibc then
+                # aborts on a later malloc ("corrupted size vs. prev_size").
+                # It only fires when realloc moves the block, which the Steel
+                # engine's heap layout makes near-certain -- in practice
+                # `space k` / `space a` on HLS hovers like
+                # `_ :: forall (t :: Type -> Type) a. ...`, or just opening a
+                # file containing that line. Measured 6/8 crashes without
+                # this flag and 0/8 with it.
+                haskell = gPrev.haskell.overrideAttrs (o: {
+                  FLAGS = o.FLAGS ++ [ "-fno-strict-aliasing" ];
+                });
               })
             ];
           };
