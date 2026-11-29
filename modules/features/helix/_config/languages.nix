@@ -16,21 +16,21 @@
     {
       name = "nix";
       language-servers = ["nixd"];
-      # `-` is load-bearing: it puts alejandra in stdin->stdout mode, which is
-      # the contract Helix expects (buffer in, replacement buffer out).
+      # nixfmt by default, as magos's own treefmt. `-` makes it read the
+      # buffer on stdin and write the result to stdout, which is the contract
+      # Helix expects (a bare `nixfmt` does the same but is deprecated). A
+      # repository on another formatter sets it in its .helix/languages.toml
+      # (omnissiah: alejandra).
       #
-      # An include PATH here instead -- `args = ["."]` -- is a different mode
-      # entirely: alejandra ignores stdin, rewrites every .nix file under the cwd
-      # in place, and prints a `Formatted: <path>` line per changed file to
-      # stdout. Helix then takes that as the new buffer, so saving any .nix file
-      # replaces it with the name of some *other* file. It destroyed a 190-line
-      # file that way.
-      #
-      # `-q` silences the informational chatter (it goes to stderr, so stdout is
-      # clean either way, but alejandra itself suggests it).
+      # Never give a formatter a PATH here. With `args = ["."]` alejandra
+      # ignores stdin, rewrites every .nix file under the cwd in place, and
+      # prints a `Formatted: <path>` line per changed file to stdout. Helix
+      # then takes that as the new buffer, so saving any .nix file replaces it
+      # with the name of some *other* file. It destroyed a 190-line file that
+      # way. alejandra's stdin mode is `-`.
       formatter = {
         command = "nixfmt";
-        # args = ["-q" "-"];
+        args = ["-"];
       };
       auto-format = true;
     }

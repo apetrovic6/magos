@@ -337,10 +337,13 @@ let
       # `codelldb-launch` helper the adapter shells out to for runInTerminal
       # (it resolves that by looking beside its own argv[0], so the two have to
       # stay in the same store path).
-      # nixd backs the `nix` entry in _config/languages.nix; without it helix
-      # had no Nix language server outside a dev shell that ships one.
+      # nixd and nixfmt back the `nix` entry in _config/languages.nix, and
+      # alejandra the repositories that override its formatter (omnissiah).
+      # Without them helix had no Nix language server or formatter outside a
+      # dev shell that ships one, and format-on-save silently did nothing.
       runtimePkgs = with pkgs; [
         alejandra
+        nixfmt
         nixd
         tailwindcss-language-server
         steel-language-server
