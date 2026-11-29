@@ -337,8 +337,11 @@ let
       # `codelldb-launch` helper the adapter shells out to for runInTerminal
       # (it resolves that by looking beside its own argv[0], so the two have to
       # stay in the same store path).
+      # nixd backs the `nix` entry in _config/languages.nix; without it helix
+      # had no Nix language server outside a dev shell that ships one.
       runtimePkgs = with pkgs; [
         alejandra
+        nixd
         tailwindcss-language-server
         steel-language-server
         buf

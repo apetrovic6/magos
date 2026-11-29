@@ -1,0 +1,10 @@
+# helix, in magos: nixd completion, hover docs and go-to-definition.
+# magos has no machine of its own to evaluate, so the options come from
+# omnissiah's evaluation (~/clan/omnissiah, modules/manufactorum/_nixd.nix),
+# which imports the magos modules. That is the magos omnissiah has locked:
+# a new magos option shows up after `nix flake update magos` there, and
+# go-to-definition opens that copy in /nix/store.
+[language-server.nixd.config.nixd]
+nixpkgs.expr = "import (builtins.getFlake (toString ./.)).inputs.nixpkgs {}"
+options.nixos.expr = '(import (builtins.getEnv "HOME" + "/clan/omnissiah/modules/manufactorum/_nixd.nix") {}).options.nixos'
+options.home-manager.expr = '(import (builtins.getEnv "HOME" + "/clan/omnissiah/modules/manufactorum/_nixd.nix") {}).options.home-manager'
