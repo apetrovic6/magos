@@ -19,7 +19,7 @@ in
         mcp = {
           kaneo = {
             type = "remote";
-            url = "https://kaneo.ugalabugala.org/api/mcp";
+            url = "https://kaneo.noosphere.uk/api/mcp";
             enabled = true;
           };
 

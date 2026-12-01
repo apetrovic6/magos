@@ -637,7 +637,7 @@ in
       # attrset lands in the world-readable nix store.
       mcp = {
         mcpServers = {
-          kaneo.url = "https://kaneo.ugalabugala.org/api/mcp";
+          kaneo.url = "https://kaneo.noosphere.uk/api/mcp";
           devenv.url = "http://localhost:9090";
           # Code graph (tree-sitter + SQLite) of the repo pi runs in, stdio.
           # The analysis profile keeps the tool surface small: every tool
