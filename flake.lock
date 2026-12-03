@@ -2586,6 +2586,22 @@
         "type": "github"
       }
     },
+    "omarchy-themes-backgrounds": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796135485,
+        "narHash": "sha256-L21F5bg6/A1Fjy1yEtdoakQRO3EXQ7zpgr0lPMR8LNg=",
+        "owner": "omacom",
+        "repo": "omarchy-themes-backgrounds",
+        "rev": "9296ce85bd77913e15ec20176d72e6d57d698295",
+        "type": "github"
+      },
+      "original": {
+        "owner": "omacom",
+        "repo": "omarchy-themes-backgrounds",
+        "type": "github"
+      }
+    },
     "pre-commit-hooks": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -2657,6 +2673,7 @@
         "nixpkgs": "nixpkgs_7",
         "nixpkgs-opencode": "nixpkgs-opencode",
         "noctalia": "noctalia",
+        "omarchy-themes-backgrounds": "omarchy-themes-backgrounds",
         "stylix": "stylix",
         "tree-sitter-rstml": "tree-sitter-rstml",
         "treefmt-nix": "treefmt-nix_3",
