@@ -42,6 +42,23 @@
     }:
     let
       cfg = config.magos.nixarchy;
+
+      # Omarchy 4.6 moved the built-in themes' stills out of its repo into
+      # omacom/omarchy-themes-backgrounds, shipped on Arch as the package
+      # `omarchy-themes-backgrounds` into /usr/share/omarchy/themes/<theme>/
+      # backgrounds/. nixarchy ports neither that package nor the path
+      # (data/omarchy-packages.nix lists only -intros and -loops, #1847), so
+      # omarchy-theme-set found no stills and every theme got
+      # omarchy-theme-bg-generate's logo-on-colour fallback. The repo is flat
+      # (<theme>/<file>); rearrange it into the layout omarchy-theme-set reads
+      # from $OMARCHY_PACKAGED_THEMES_PATH.
+      themesBackgrounds = pkgs.runCommand "omarchy-themes-backgrounds" { } ''
+        for dir in ${self.inputs.omarchy-themes-backgrounds}/*/; do
+          theme=$(basename "$dir")
+          mkdir -p "$out/$theme/backgrounds"
+          cp -r "$dir". "$out/$theme/backgrounds/"
+        done
+      '';
     in
     {
       imports = [
@@ -116,6 +133,16 @@
         # (This was first suspected of causing a Brave-crashes-Hyprland i915
         # ENOMEM; it did not -- the crash reproduces on 6.18 too.)
         boot.kernelPackages = lib.mkOverride 999 pkgs.linuxPackages;
+
+        # Where omarchy-theme-set looks for the stills (themesBackgrounds above):
+        # `${OMARCHY_PACKAGED_THEMES_PATH:-/usr/share/omarchy/themes}`. It runs
+        # both from the login session (terminal, Hyprland binds) and from the
+        # omarchy-shell user service behind the theme picker, which gets only
+        # its unit's environment, so set it in both. A theme switch copies the
+        # stills into ~/.local/state/omarchy/current/theme/backgrounds.
+        environment.sessionVariables.OMARCHY_PACKAGED_THEMES_PATH = "${themesBackgrounds}";
+        systemd.user.settings.Manager.DefaultEnvironment =
+          "OMARCHY_PACKAGED_THEMES_PATH=${themesBackgrounds}";
 
         programs.hyprland = {
           package = lib.mkForce pkgs.hyprland;

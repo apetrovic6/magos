@@ -149,6 +149,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # The built-in Omarchy themes' stills (modules/features/nixarchy.nix).
+    # From Omarchy 4.6 they live in this repo, not Omarchy's, and ship as the
+    # Arch package `omarchy-themes-backgrounds`, which nixarchy doesn't port.
+    omarchy-themes-backgrounds = {
+      url = "github:omacom/omarchy-themes-backgrounds";
+      flake = false;
+    };
+
     # Omarchy shell plugins. `flake = false` because the module consumes each
     # source tree directly -- a manifest.json plus QML, per Omarchy's plugin
     # contract -- and wants nothing from these repos' own flakes.
