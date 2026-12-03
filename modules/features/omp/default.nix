@@ -151,12 +151,15 @@ let
   #
   # TODO: extract into a shared module if other agents need the same keys.
   sharedProviders = {
+    # The one entry that differs from pi: omp (19.x) renamed its Qwen Token
+    # Plan provider to `alibaba-token-plan`, read from
+    # ALIBABA_TOKEN_PLAN_API_KEY. The same pi apiKeys.qwen key works there
+    # (checked 2026-12-03 with omp 19.4.0: `omp models alibaba-token-plan`
+    # lists the plan's models). pi 1.7.0 still uses `qwen-token-plan` and
+    # QWEN_TOKEN_PLAN_API_KEY.
     qwen = {
-      envVar = "QWEN_TOKEN_PLAN_API_KEY";
-      patterns = [
-        "qwen-token-plan/*"
-        "qwen-token-plan-individual/*"
-      ];
+      envVar = "ALIBABA_TOKEN_PLAN_API_KEY";
+      patterns = [ "alibaba-token-plan/*" ];
     };
     anthropic = {
       envVar = "ANTHROPIC_API_KEY";
