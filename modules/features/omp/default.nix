@@ -384,7 +384,7 @@ in
       # From llm-agents rather than upstream's own flake, whose Nix build of
       # 18.18.1 fails in omp-native-deps ("`workspace.lints` was not defined").
       ompPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.omp;
-      cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      cbmPkg = self.packages.${pkgs.stdenv.hostPlatform.system}.codebase-memory-mcp;
 
       # OMP models: only custom (non-built-in) providers. Built-in providers
       # (qwen, anthropic, openai) ship in OMP's catalog — adding them here
