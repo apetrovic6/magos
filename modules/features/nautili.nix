@@ -33,7 +33,7 @@
           # lands in the store: run `nt mcp auth atlassian` once to sign in.
           atlassian = {
             type = "remote";
-            url = "https://mcp.atlassian.com/v1/mcp";
+            url = "https://mcp.atlassian.com/v2/mcp";
             enabled = true;
           };
         };
