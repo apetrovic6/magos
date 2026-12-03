@@ -462,7 +462,7 @@ in
     }:
     let
       piPkg = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
-      cbmPkg = inputs.codebase-memory-mcp.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      cbmPkg = self.packages.${pkgs.stdenv.hostPlatform.system}.codebase-memory-mcp;
 
       # The Strata endpoint. IDs must match the `model_name` in Strata's engine
       # config (machines/phalanx/strata.nix -> strata-iq3_xxs.json) exactly, and
