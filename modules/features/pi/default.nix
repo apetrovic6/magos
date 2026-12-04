@@ -574,6 +574,15 @@ in
                 reasoning = true;
                 input = [ "text" ];
               }
+              {
+                # phalanx only (not on enginseer). No mmproj, so text only.
+                id = "qwen4-35b-q4";
+                name = "Qwen4-35B-A3B IQ4_XS (local, llama-swap)";
+                contextWindow = 262144;
+                maxTokens = 32768;
+                reasoning = true;
+                input = [ "text" ];
+              }
             ];
           };
         }
