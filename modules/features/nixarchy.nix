@@ -123,6 +123,25 @@
               '';
             });
 
+        # Checkmate's themeAsksHyprlandAgainOnlyWhenItReloads races on a slow
+        # builder. The fake hyprctl appends to `calls` and only then cats
+        # response.json, so the start-up call that has already logged line 2
+        # can still read the {"int":10} the test writes next. That makes the
+        # radius 10 before the configreloaded event's call even starts, and
+        # the plain QCOMPARE on 3 calls fails. Seen on a 2-vCPU CI slot
+        # (Machines run 77, 2026-12-03); it passes on a workstation. Poll for
+        # the third call the way the test already polls for the second.
+        # The base is what the option defaults to for an app nixarchy packages.
+        programs.nixarchy.apps.checkmate.package =
+          self.inputs.nixarchy.packages.${pkgs.stdenv.hostPlatform.system}.checkmate.overrideAttrs
+            (old: {
+              postPatch = (old.postPatch or "") + ''
+                substituteInPlace tests/checkmate_tests.cpp --replace-fail \
+                  'QCOMPARE(lines(hypr.filePath("calls")), 3);' \
+                  'QTRY_COMPARE(lines(hypr.filePath("calls")), 3);'
+              '';
+            });
+
         # nixarchy sets boot.kernelPackages = mkDefault linuxPackages_latest
         # (to get Panther Lake fixes upstream Omarchy backports), so turning it
         # on silently moves a machine off the kernel its NVIDIA module and the
