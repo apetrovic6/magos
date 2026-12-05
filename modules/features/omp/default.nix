@@ -268,6 +268,14 @@ in
       # the outer quote and makeWrapper silently drops the whole payload.
       enabledModelsFile = pkgs.writeText "omp-enabled-models.json" enabledModelsJson;
 
+      # Per-host default model ("provider/id", same format as modelRoles).
+      # Double-quoted inside the single-quoted --run payload; the option type
+      # keeps it free of quotes and $.
+      defaultModelJq = lib.optionalString (cfg.defaultModel != null) ''
+        --arg dm "${cfg.defaultModel}" \
+      '';
+      defaultModelFilter = lib.optionalString (cfg.defaultModel != null) " | .modelRoles.default = \\$dm";
+
       # Build ONE wrapper around the unwrapped upstream omp binary. See the pi
       # module for why nesting wrapProgram over an existing wrapper silently
       # drops the outer --run payload.
@@ -325,12 +333,13 @@ in
             #    create agent.db next to them).
             ${configSetupSnippet}
 
-            # 5. Install config.yml with enabledModels (JSON despite extension).
+            # 5. Install config.yml with enabledModels and, when set, the
+            #    per-host default model (JSON despite extension).
             _config="$HOME/.omp/agent/config.yml"
             if [ -f ${configSource} ]; then
               _config_tmp="$(mktemp "$_config.XXXXXX")"
               if ${pkgs.jq}/bin/jq --argjson em "$(< ${enabledModelsFile})" \
-                ".enabledModels = \$em" \
+                ${defaultModelJq}".enabledModels = \$em${defaultModelFilter}" \
                 ${configSource} > "$_config_tmp"; then
                 chmod 644 "$_config_tmp"
                 mv -f "$_config_tmp" "$_config"
@@ -351,6 +360,18 @@ in
           default = self.packages.${pkgs.stdenv.hostPlatform.system}.omp;
           defaultText = lib.literalExpression "self.packages.\${system}.omp";
           description = "Base OMP package to wrap with secret sourcing.";
+        };
+
+        defaultModel = lib.mkOption {
+          type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._-]+/[A-Za-z0-9._/:-]+");
+          default = piCfg.defaultModel;
+          defaultText = lib.literalExpression "config.magos.agents.pi.defaultModel";
+          example = "strata/qwen4-35b-a3b-ud-iq4_xs";
+          description = ''
+            Default model for this host as "provider/id", patched into
+            `modelRoles.default` on every launch. Follows pi's setting by
+            default; `null` keeps the default baked into the package.
+          '';
         };
 
         extraEnabledModels = lib.mkOption {

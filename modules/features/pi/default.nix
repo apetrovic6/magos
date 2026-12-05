@@ -279,6 +279,19 @@ in
       # fine but contains no --run block). `$(< file)` avoids nested quoting.
       enabledModelsFile = pkgs.writeText "pi-enabled-models.json" enabledModelsJson;
 
+      # Per-host default model, patched in by the same jq call. settings.json
+      # keeps provider and model apart; `defaultModel` is "provider/id", split
+      # at the first "/". The values go into the single-quoted --run payload in
+      # double quotes, which the option type keeps safe (no quotes, no $).
+      defaultModelParts = lib.splitString "/" cfg.defaultModel;
+      defaultModelJq = lib.optionalString (cfg.defaultModel != null) ''
+        --arg dp "${builtins.head defaultModelParts}" \
+                --arg dm "${lib.concatStringsSep "/" (builtins.tail defaultModelParts)}" \
+      '';
+      defaultModelFilter = lib.optionalString (
+        cfg.defaultModel != null
+      ) " | .defaultProvider = \\$dp | .defaultModel = \\$dm";
+
       # The base package exposes its unwrapped upstream binary and config file
       # paths via passthru, so this module can build ONE wrapper instead of
       # nesting a second wrapProgram on top of the base wrapper.
@@ -338,13 +351,13 @@ in
             ${configSetupSnippet}
 
             # 5. Patch enabledModels (scopes startup selection + Ctrl+P cycling;
-            #    it does NOT filter the /model picker). Runs AFTER the symlink
-            #    above so settings.json exists; mv replaces the symlink with a
-            #    real file.
+            #    it does NOT filter the /model picker) and, when set, the
+            #    per-host default model. Runs AFTER the symlink above so
+            #    settings.json exists; mv replaces the symlink with a real file.
             d="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
             if [ -f "$d/settings.json" ]; then
               ${pkgs.jq}/bin/jq --argjson em "$(< ${enabledModelsFile})" \
-                ".enabledModels = \$em" \
+                ${defaultModelJq}".enabledModels = \$em${defaultModelFilter}" \
                 "$d/settings.json" > "$d/settings.json.tmp" \
                 && mv "$d/settings.json.tmp" "$d/settings.json"
             fi
@@ -385,6 +398,18 @@ in
             format: exact IDs, fuzzy matches, or `provider/*` globs. Listing a
             provider with no resolvable credentials produces a
             "No models match pattern" warning.
+          '';
+        };
+
+        defaultModel = lib.mkOption {
+          type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._-]+/[A-Za-z0-9._/:-]+");
+          default = null;
+          example = "strata/qwen4-35b-a3b-ud-iq4_xs";
+          description = ''
+            Default model for this host as "provider/id", patched into
+            settings.json on every launch. `null` keeps the default baked into
+            the package (strata/qwen3.8-flash-next-iq3_xxs). omp follows this
+            unless `magos.agents.omp.defaultModel` is set.
           '';
         };
 
