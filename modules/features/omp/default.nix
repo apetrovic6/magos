@@ -449,6 +449,24 @@ in
                   "image"
                 ];
               }
+              {
+                # Qwen4-35B-A3B on phalanx, 512K (see pi/default.nix). Text only.
+                id = "qwen4-35b-a3b-ud-iq4_xs-512k";
+                name = "Qwen4-35B-A3B IQ4_XS 512K (local, Strata)";
+                contextWindow = 524288;
+                maxTokens = 32768;
+                reasoning = true;
+                input = [ "text" ];
+              }
+              {
+                # The same model on enginseer, 256K. Text only.
+                id = "qwen4-35b-a3b-ud-iq4_xs";
+                name = "Qwen4-35B-A3B IQ4_XS (local, Strata)";
+                contextWindow = 262144;
+                maxTokens = 32768;
+                reasoning = true;
+                input = [ "text" ];
+              }
             ];
           };
 
@@ -461,7 +479,7 @@ in
             apiKey = "local";
             models = [
               {
-                # phalanx and enginseer, same name and ctxSize. Text only.
+                # enginseer only (removed from phalanx 2026-12-05). Text only.
                 id = "qwen36-35b-q4";
                 name = "Qwen3.6-35B-A3B IQ4_XS (local, llama-swap)";
                 contextWindow = 131072;

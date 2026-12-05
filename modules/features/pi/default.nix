@@ -537,6 +537,29 @@ in
             "image"
           ];
         }
+        {
+          # Qwen4-35B-A3B (Unsloth UD-IQ4_XS) on the Strata engine's Qwen4 build
+          # (omnissiah machines/phalanx/strata.nix): ~3.8K tok/s prompt and
+          # ~110-120 tok/s answer at 256K, ~2.4K prompt at 512K. Its own id
+          # because enginseer serves the same quant at 256K. No vision files
+          # are prepared, so text only.
+          id = "qwen4-35b-a3b-ud-iq4_xs-512k";
+          name = "Qwen4-35B-A3B IQ4_XS 512K (local, Strata)";
+          contextWindow = 524288;
+          maxTokens = 32768;
+          reasoning = true;
+          input = [ "text" ];
+        }
+        {
+          # The same model on enginseer (8 GB card), 256K: ~2.1K tok/s prompt,
+          # ~75-80 tok/s answer.
+          id = "qwen4-35b-a3b-ud-iq4_xs";
+          name = "Qwen4-35B-A3B IQ4_XS (local, Strata)";
+          contextWindow = 262144;
+          maxTokens = 32768;
+          reasoning = true;
+          input = [ "text" ];
+        }
       ];
 
       # Only CUSTOM (non-built-in) providers belong here. Built-in providers
@@ -565,8 +588,8 @@ in
             apiKey = "local";
             models = [
               {
-                # Served on phalanx and enginseer under the same name and
-                # ctxSize. No mmproj is loaded, so text only.
+                # enginseer only (removed from phalanx 2026-12-05). No mmproj
+                # is loaded, so text only.
                 id = "qwen36-35b-q4";
                 name = "Qwen3.6-35B-A3B IQ4_XS (local, llama-swap)";
                 contextWindow = 131072;
