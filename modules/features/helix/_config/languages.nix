@@ -348,6 +348,13 @@
   # Helix logs it to ~/.cache/helix/helix.log and opens the file anyway.
   language-server.cedar-language-server.command = "cedar-language-server";
 
+  # The wrapper points XDG_CONFIG_HOME at its read-only config in the store so Helix
+  # finds languages.toml, and every language server inherits that. HLS reads and
+  # writes its own config under XDG_CONFIG_HOME (and its hie-bios/cabal lookups
+  # follow), so it failed against the store path. Give it the real one back. An
+  # absolute path because Helix doesn't expand $HOME in `environment`.
+  language-server.haskell-language-server.environment.XDG_CONFIG_HOME = "/home/apetrovic/.config";
+
   language-server.yaml-language-server = {
     command = "yaml-language-server";
     args = [ "--stdio" ];
