@@ -89,17 +89,6 @@ in
               #     output = 8192;
               #   };
               # };
-
-              # Mostly offloaded to system RAM (~82GB model, ~17.5GB VRAM), so
-              # expect it to be the slowest entry here, prompt processing most
-              # of all. Context matches ctxSize in llama-swap.nix.
-              "qwen38-flash-q3" = {
-                name = "Qwen3.8-Flash-Next IQ3_XXS (local, RAM-offloaded)";
-                limit = {
-                  context = 131072;
-                  output = 8192;
-                };
-              };
             };
           };
         };

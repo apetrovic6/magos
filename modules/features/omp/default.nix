@@ -40,7 +40,7 @@ let
     };
 
     # Default model role routing
-    modelRoles.default = "strata/qwen3.8-flash-next-iq3_xxs";
+    modelRoles.default = "strata/qwen4-35b-a3b-ud-iq4_xs";
 
     # enabledModels is NOT set here — it's injected at runtime by the
     # base wrapper when OMP_ENABLED_MODELS is set by the module wrapper.
@@ -425,13 +425,6 @@ in
             api = "openai-completions";
             apiKey = "local";
             models = [
-              {
-                id = "qwen3.8-flash-next-iq3_xxs";
-                name = "Qwen3.8-Flash-Next IQ3_XXS (local, Strata)";
-                contextWindow = 262144;
-                maxTokens = 32768;
-                reasoning = true;
-              }
               {
                 # strata-inkling, SQ-15 pack, vision loaded.
                 id = "inkling-2-mini-sq-15";
