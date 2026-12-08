@@ -408,7 +408,7 @@ in
           description = ''
             Default model for this host as "provider/id", patched into
             settings.json on every launch. `null` keeps the default baked into
-            the package (strata/qwen3.8-flash-next-iq3_xxs). omp follows this
+            the package (strata/qwen4-35b-a3b-ud-iq4_xs). omp follows this
             unless `magos.agents.omp.defaultModel` is set.
           '';
         };
@@ -512,13 +512,6 @@ in
       # compaction.reserveTokens in `settings` below, a separate budget -- see the
       # comment there for the interaction between the two.
       strataModels = [
-        {
-          id = "qwen3.8-flash-next-iq3_xxs";
-          name = "Qwen3.8-Flash-Next IQ3_XXS (local, Strata)";
-          contextWindow = 262144;
-          maxTokens = 32768;
-          reasoning = true;
-        }
         {
           # Strata's strata-inkling engine, SQ-15 pack (omnissiah
           # machines/phalanx/strata.nix). Vision is loaded, so images work.
@@ -708,7 +701,7 @@ in
 
       settings = {
         defaultProvider = "strata";
-        defaultModel = "qwen3.8-flash-next-iq3_xxs";
+        defaultModel = "qwen4-35b-a3b-ud-iq4_xs";
         theme = "everforest";
         # Resource paths may be absolute, so the theme dir needs no symlink.
         themes = [ "${themesDir}" ];
