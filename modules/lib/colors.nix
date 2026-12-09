@@ -109,6 +109,11 @@ in
             --set NOCTALIA_CONFIG_HOME "${configDir}" \
             --run 'mkdir -p "$HOME/.local/state/noctalia" && touch "$HOME/.local/state/noctalia/.setup-complete"'
         '';
+        # symlinkJoin drops the wrapped package's meta; lib.getExe (niri.nix)
+        # needs mainProgram, a hard error since nixpkgs-unstable f13cc226.
+        meta = (noctaliaPkg.meta or { }) // {
+          mainProgram = "noctalia";
+        };
       };
   };
 }
