@@ -1596,11 +1596,11 @@
         "rev": "a088d00a8151d5c6f40c02fba1f5b2fbb4ea504d",
         "revCount": 15,
         "type": "git",
-        "url": "ssh://git@github.com/devzero-inc/nautili-harness-flake"
+        "url": "https://github.com/devzero-inc/nautili-harness-flake"
       },
       "original": {
         "type": "git",
-        "url": "ssh://git@github.com/devzero-inc/nautili-harness-flake"
+        "url": "https://github.com/devzero-inc/nautili-harness-flake"
       }
     },
     "nix-flatpak": {
