@@ -88,12 +88,13 @@
     llm-agents.url = "github:numtide/llm-agents.nix";
 
     # Nautili (DevZero's opencode fork), packaged from its prebuilt npm binary.
-    # Over SSH, not the github: tarball API: the work org rejects personal access tokens
-    # (HTTP 403), so a github: input only fetched with `--option access-tokens ""`, and any
-    # fresh evaluation (CI, a new machine, a tool like auspex) failed. SSH uses the key.
+    # The repository is public, but the work org rejects personal access tokens
+    # (HTTP 403), and a github: input sends the configured github.com token. Over
+    # git+https Nix sends no token, so it fetches anonymously everywhere: CI, a new
+    # machine, auspex. (git+ssh worked only where the SSH key is, and broke the
+    # nightly update-flake job from 2026-12-07.)
     nautili = {
-      url = "git+ssh://git@github.com/devzero-inc/nautili-harness-flake";
-      # url = "github:devzero-inc/nautili-harness-flake";
+      url = "git+https://github.com/devzero-inc/nautili-harness-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
