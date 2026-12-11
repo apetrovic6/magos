@@ -879,11 +879,11 @@
         "xdph": "xdph"
       },
       "locked": {
-        "lastModified": 1796749958,
-        "narHash": "sha256-fKEwztzz7yW5pp+ctubdZFzA6ISyKUnlx8skxfis/RQ=",
+        "lastModified": 1796934624,
+        "narHash": "sha256-IAQzgbFdR62fgdX9b4Wx51//UkwGpr2NQnlmKmlkYr8=",
         "owner": "hyprwm",
         "repo": "Hyprland",
-        "rev": "d3e41f9aff00790bed527929b1f6494374e0a67f",
+        "rev": "eb7ead95624268cf59d45f1cb9076a5e15f4c77d",
         "type": "github"
       },
       "original": {
@@ -1501,11 +1501,11 @@
         "systems": "systems_4"
       },
       "locked": {
-        "lastModified": 1796795929,
-        "narHash": "sha256-TkoM3My5WkdKHjQvUEWhz1GhwBC2/dw65VcXdntvxNU=",
+        "lastModified": 1796983949,
+        "narHash": "sha256-rAuOgRKrgR1OBGJPrLU024cN81/igrq0IwH1mFNE6eU=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "8b86ebd164d983bb3355bbe9f109e807a741d528",
+        "rev": "84b87906204873b30028e5a8259005ed1eda8936",
         "type": "github"
       },
       "original": {
@@ -1905,11 +1905,11 @@
     "nixarchy-herdr_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1795181977,
-        "narHash": "sha256-K+w6zmGs4D+cu9Z+F+saksO1NmZRj2QPAhMoJi/1Dts=",
+        "lastModified": 1796917490,
+        "narHash": "sha256-oe03ZrTdZBFAwAnk8y5bUBdv1ayqgNO/QYeIMFwTAtw=",
         "owner": "olafkfreund",
         "repo": "nixarchy-herdr",
-        "rev": "ef6387f11458c8b6ce0ff145f3b29f0b83c566f6",
+        "rev": "b2a710926f50fe47d4a713542674f53c90de03a9",
         "type": "github"
       },
       "original": {
@@ -2002,11 +2002,11 @@
     "nixarchy-microvm_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1796378857,
-        "narHash": "sha256-x+IrfWcIpEuluJuC4b7Q8OrYoIK0/Wz4YhtkKpTAhB8=",
+        "lastModified": 1796894212,
+        "narHash": "sha256-TYChj8c2J5KvOedoRxJ9SpxgS/VC22xHSToNUsVflVk=",
         "owner": "olafkfreund",
         "repo": "nixarchy-microvm",
-        "rev": "562b61f6017e7990cbd918ed51e97c96293af180",
+        "rev": "d6cf20dfd0ef71896e7e71afc963ab754537db84",
         "type": "github"
       },
       "original": {
@@ -2549,11 +2549,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796763623,
-        "narHash": "sha256-dQ75iyKGt+UJWJ3raTljJP9Kj4PAt8gslrGn2DnjuoQ=",
+        "lastModified": 1796896929,
+        "narHash": "sha256-2//aNpI49F9AEmmtsXK4rqXPgpgeGzs6xehC7alk2rY=",
         "owner": "noctalia-dev",
         "repo": "noctalia",
-        "rev": "6465dad5b0eaf93e0c3f7150446a0994469ecdb8",
+        "rev": "7468f8f8bd0100bb4fcc96c2e5e88923ae36d1b9",
         "type": "github"
       },
       "original": {
