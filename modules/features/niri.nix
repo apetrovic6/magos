@@ -13,6 +13,7 @@ let
       colors,
       terminalPkg,
       noctaliaPkg,
+      strataPkg ? null,
       wallpaper ? null,
       cursor ? null,
       outputs ? { },
@@ -72,6 +73,17 @@ let
           (lib.nameValuePair "${super}+Shift+${toString n}" { move-column-to-workspace = n; })
         ]) (lib.range 0 9)
       );
+
+      # Strata, gated on the NixOS-level `magos.strata-files` option (see the
+      # module below). Super+E is already the Audio Mixer, so this is
+      # Super+Shift+E. Spawned as a normal window, unlike the foot-floating
+      # terminals above.
+      strataBind = lib.optionalAttrs (strataPkg != null) {
+        "${super}+Shift+E" = _: {
+          props.hotkey-overlay-title = "File Manager";
+          content.spawn = [ (lib.getExe strataPkg) ];
+        };
+      };
     in
     {
       spawn-at-startup = [
@@ -262,7 +274,8 @@ let
         ];
       }
       // directionalBinds
-      // workspaceBinds;
+      // workspaceBinds
+      // strataBind;
 
       window-rules = [
         {
@@ -310,6 +323,17 @@ in
       colors = config.lib.stylix.colors or defaultTheme;
       pkg = self.packages.${system};
       cfg = config.magos.niri;
+
+      # Strata (modules/features/strata-files.nix) already exposes
+      # `magos.strata-files.enable`/`package` at the NixOS level (not just in
+      # home-manager), so the keybind is gated on that same option instead of a
+      # new one. The `or` guards keep niri evaluating when strata-files is not
+      # imported at all.
+      strataPkg =
+        if config.magos.strata-files.enable or false then
+          config.magos.strata-files.package or null
+        else
+          null;
     in
     {
       options.magos.niri.outputs = lib.mkOption {
@@ -349,6 +373,7 @@ in
               wallpaper = config.stylix.image or null;
               cursor = config.stylix.cursor or null;
               outputs = cfg.outputs;
+              inherit strataPkg;
             };
           };
         };

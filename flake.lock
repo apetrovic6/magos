@@ -2724,6 +2724,7 @@
         "nixpkgs-opencode": "nixpkgs-opencode",
         "noctalia": "noctalia",
         "omarchy-themes-backgrounds": "omarchy-themes-backgrounds",
+        "strata-files": "strata-files",
         "stylix": "stylix",
         "tree-sitter-rstml": "tree-sitter-rstml",
         "treefmt-nix": "treefmt-nix_3",
@@ -2809,6 +2810,26 @@
       "original": {
         "type": "git",
         "url": "https://spectrum-os.org/git/spectrum"
+      }
+    },
+    "strata-files": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797136928,
+        "narHash": "sha256-ml+JDcDEY6yiJ0BXOwwLrC3YjPwkDRhkgSTWO+5n/Yg=",
+        "owner": "lgse",
+        "repo": "strata",
+        "rev": "fd751be7418cd1e0caa680a0efa820a26dca7656",
+        "type": "github"
+      },
+      "original": {
+        "owner": "lgse",
+        "repo": "strata",
+        "type": "github"
       }
     },
     "stylix": {

@@ -98,6 +98,19 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # ── Strata file manager (modules/features/strata-files.nix) ───────
+    #
+    # Keyboard-first Rust file manager. Named `strata-files` (NOT `strata`):
+    # the bare `strata` name means the owner's local-LLM stack elsewhere. Its
+    # flake exposes `packages.<system>.default` for x86_64/aarch64-linux, and
+    # the package's passthrus (fileChooserPortal / fileManagerService) carry
+    # the opt-in xdg-desktop-portal FileChooser and org.freedesktop.FileManager1
+    # integrations (see the module header).
+    strata-files = {
+      url = "github:lgse/strata";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Developed out of tree at ~/clan/connect.hx. Published at
     # github:apetrovic6/connect.hx, but deliberately still a path: input so
     # local edits can be tested without pushing -- nix pins a path: input by
