@@ -355,6 +355,12 @@
   # absolute path because Helix doesn't expand $HOME in `environment`.
   language-server.haskell-language-server.environment.XDG_CONFIG_HOME = "/home/apetrovic/.config";
 
+  # Format Haskell with fourmolu through HLS (its built-in fourmolu plugin, so
+  # no separate binary is needed and a project's fourmolu.yaml is honoured).
+  # Helix uses the language server for formatting when a language has no
+  # `formatter`, and `haskell` has none here.
+  language-server.haskell-language-server.config.haskell.formattingProvider = "fourmolu";
+
   language-server.yaml-language-server = {
     command = "yaml-language-server";
     args = [ "--stdio" ];
