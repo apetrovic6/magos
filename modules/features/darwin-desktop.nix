@@ -47,14 +47,25 @@
       # symlink: Spaceman's settings may write it, and changes there last only
       # until the next deploy). It reloads the file when it changes. The keys
       # were checked with `spaceman config-check` (0.3.11).
-      spacemanConfig = pkgs.writeText "spaceman-config.toml" ''
-        # Written by magos (darwin-desktop.nix) on every deploy: change
-        # magos.darwinDesktop there, not here.
-        version = 1
+      spacemanConfig = pkgs.writeText "spaceman-config.toml" (
+        ''
+          # Written by magos (darwin-desktop.nix) on every deploy: change
+          # magos.darwinDesktop there, not here.
+          version = 1
 
-        [shortcuts]
-        modifier = "${mod}"
-      '';
+          [shortcuts]
+          modifier = "${mod}"
+        ''
+        + lib.optionalString (cfg.spacemanBindings != { }) ''
+
+          [shortcuts.bindings]
+          ${lib.concatStringsSep "\n" (
+            lib.mapAttrsToList (
+              chord: command: "${builtins.toJSON chord} = ${builtins.toJSON command}"
+            ) cfg.spacemanBindings
+          )}
+        ''
+      );
       spacemanUser = config.system.primaryUser;
       spacemanDir = "/Users/${spacemanUser}/Library/Application Support/Spaceman";
 
@@ -106,6 +117,20 @@
           ];
           default = "alt";
           description = "The tiler's Mod key, AeroSpace's or Spaceman's. Option by default: Cmd is macOS's own.";
+        };
+        spacemanBindings = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = { };
+          example = {
+            "alt+2" = "switch 2";
+          };
+          description = ''
+            Extra Spaceman shortcuts, chord to command (`[shortcuts.bindings]`
+            in its config.toml; `spaceman config-check` lists the commands).
+            Spaceman skips a built-in shortcut whose chord the current keyboard
+            layout types a character with (Option+2 is `@` on some layouts);
+            binding the chord here takes it anyway.
+          '';
         };
         terminal = lib.mkOption {
           type = lib.types.str;
