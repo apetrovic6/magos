@@ -20,8 +20,8 @@
 # flips the split, Mod+Shift+F is fullscreen, Mod+Shift+Space float/tile, `-`/`=`
 # resize). skhd adds Mod+Return, Mod+B and Mod+W, which Spaceman has none of. A
 # login agent starts it; it needs Accessibility, granted by hand once. Gaps are
-# shared (`gap`). Spaceman has no workspace-change hook, so SketchyBar drops its
-# workspace items there (Spaceman shows its own HUD).
+# shared (`gap`). Spaceman has no workspace-change hook, so SketchyBar polls
+# `spaceman ctl status` for its workspace items (within about a second).
 { self, ... }:
 {
   flake.darwinModules.desktop =
@@ -93,6 +93,24 @@
         else
           ${sketchybar} --set "$NAME" background.drawing=off label.color=${argb "ff" c.base05}
         fi
+      '';
+      # Spaceman has no workspace-change hook, so one hidden item asks it every
+      # second and on every app switch (a workspace switch usually changes the
+      # front app), and repaints all the workspace items in one call.
+      # `ctl status` lists the active workspace of each display (~50 ms).
+      spaceman = "/Applications/Spaceman.app/Contents/MacOS/spaceman";
+      spacemanWorkspacePlugin = pkgs.writeShellScript "sketchybar-spaceman" ''
+        active="$(${spaceman} ctl status 2>/dev/null | ${lib.getExe pkgs.jq} -r '.active_workspaces[]?')" || exit 0
+        [ -n "$active" ] || exit 0
+        args=()
+        for ws in ${lib.concatStringsSep " " workspaces}; do
+          if printf '%s\n' "$active" | grep -qx "$ws"; then
+            args+=(--set "space.$ws" background.drawing=on label.color=${argb "ff" c.base00})
+          else
+            args+=(--set "space.$ws" background.drawing=off label.color=${argb "ff" c.base05})
+          fi
+        done
+        ${sketchybar} "''${args[@]}"
       '';
       frontAppPlugin = pkgs.writeShellScript "sketchybar-front-app" ''
         [ "$SENDER" = front_app_switched ] && ${sketchybar} --set "$NAME" label="$INFO"
@@ -291,6 +309,17 @@
                     click_script="${aerospace} workspace $ws" \
                     script="${workspacePlugin} $ws"
               done
+            ''}${lib.optionalString isSpaceman ''
+              for ws in ${lib.concatStringsSep " " workspaces}; do
+                sketchybar --add item "space.$ws" left \
+                  --set "space.$ws" label="$ws" icon.drawing=off \
+                    background.color=${argb "ff" c.base0D} background.corner_radius=6 \
+                    background.height=22 background.drawing=off \
+                    click_script="${spaceman} ctl switch $ws"
+              done
+              sketchybar --add item spaceman_poll left \
+                --subscribe spaceman_poll front_app_switched \
+                --set spaceman_poll drawing=off update_freq=1 script="${spacemanWorkspacePlugin}"
             ''}
             sketchybar --add item front_app left \
               --subscribe front_app front_app_switched \
