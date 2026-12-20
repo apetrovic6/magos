@@ -1,0 +1,208 @@
+# The macOS counterpart of the niri desktop (desktop.nix, niri.nix): AeroSpace
+# tiles windows, SketchyBar is the bar, JankyBorders draws the focus ring. All
+# three are plain nix-darwin services and need no SIP changes.
+#
+#   imports = [ inputs.magos.darwinModules.desktop ];
+#   magos.darwinDesktop.enable = true;
+#
+# Keys follow niri's, with Option as Mod (Cmd stays macOS's):
+#   Mod+h/j/k/l            focus          Mod+Shift+h/j/k/l    move
+#   Mod+1..9               workspace      Mod+Shift+1..9       move window there
+#   Mod+Return terminal    Mod+B browser  Mod+W close          Mod+F fullscreen
+#   Mod+T float/tile       Mod+R resize mode (h/j/k/l, Esc)    Mod+Tab last workspace
+#   Mod+Comma / Mod+Period join with the window left / right (niri's consume/expel)
+#   Mod+Slash              tiles <-> accordion
+{ self, ... }:
+{
+  flake.darwinModules.desktop =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.magos.darwinDesktop;
+      c = cfg.colors;
+      # SketchyBar and JankyBorders take 0xAARRGGBB.
+      argb = alpha: hex: "0x${alpha}${hex}";
+      aerospace = lib.getExe' config.services.aerospace.package "aerospace";
+      sketchybar = lib.getExe' config.services.sketchybar.package "sketchybar";
+      mod = cfg.modifier;
+      workspaces = map toString (lib.range 1 9);
+
+      # Highlights the focused workspace. FOCUSED comes from AeroSpace's
+      # exec-on-workspace-change trigger; at bar start it is empty, so ask.
+      workspacePlugin = pkgs.writeShellScript "sketchybar-aerospace" ''
+        focused="''${FOCUSED:-$(${aerospace} list-workspaces --focused)}"
+        if [ "$1" = "$focused" ]; then
+          ${sketchybar} --set "$NAME" background.drawing=on label.color=${argb "ff" c.base00}
+        else
+          ${sketchybar} --set "$NAME" background.drawing=off label.color=${argb "ff" c.base05}
+        fi
+      '';
+      frontAppPlugin = pkgs.writeShellScript "sketchybar-front-app" ''
+        [ "$SENDER" = front_app_switched ] && ${sketchybar} --set "$NAME" label="$INFO"
+      '';
+      clockPlugin = pkgs.writeShellScript "sketchybar-clock" ''
+        ${sketchybar} --set "$NAME" label="$(date '+%a %d %b  %H:%M')"
+      '';
+      batteryPlugin = pkgs.writeShellScript "sketchybar-battery" ''
+        info="$(pmset -g batt)"
+        pct="$(printf '%s' "$info" | grep -Eo '[0-9]+%' | head -1)"
+        [ -n "$pct" ] || exit 0
+        case "$info" in *"AC Power"*) icon="󰂄" ;; *) icon="󰁹" ;; esac
+        ${sketchybar} --set "$NAME" icon="$icon" label="$pct"
+      '';
+    in
+    {
+      options.magos.darwinDesktop = {
+        enable = lib.mkEnableOption "the tiling desktop: AeroSpace, SketchyBar and JankyBorders";
+        modifier = lib.mkOption {
+          type = lib.types.enum [
+            "alt"
+            "cmd"
+            "ctrl"
+          ];
+          default = "alt";
+          description = "AeroSpace's Mod key. Option by default: Cmd is macOS's own.";
+        };
+        terminal = lib.mkOption {
+          type = lib.types.str;
+          default = "Ghostty";
+          description = "App opened by Mod+Return (`open -na <app>`).";
+        };
+        browser = lib.mkOption {
+          type = lib.types.str;
+          default = "LibreWolf";
+          description = "App opened by Mod+B.";
+        };
+        colors = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = self.lib.colors.everforest-dark-soft;
+          description = "A base16 scheme (base00..base0F, no #), as in magos's lib.colors.";
+        };
+        font = lib.mkOption {
+          type = lib.types.str;
+          default = "JetBrainsMono Nerd Font";
+          description = "Bar font family; it must be installed (fonts.packages).";
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        services.aerospace = {
+          enable = true;
+          settings = {
+            default-root-container-layout = "tiles";
+            default-root-container-orientation = "auto";
+            enable-normalization-flatten-containers = true;
+            enable-normalization-opposite-orientation-for-nested-containers = true;
+            accordion-padding = 30;
+            gaps = {
+              inner.horizontal = 8;
+              inner.vertical = 8;
+              outer.left = 8;
+              outer.right = 8;
+              outer.bottom = 8;
+              # Room for the bar.
+              outer.top = 40;
+            };
+            exec-on-workspace-change = [
+              "/bin/bash"
+              "-c"
+              "${sketchybar} --trigger aerospace_workspace_change FOCUSED=$AEROSPACE_FOCUSED_WORKSPACE"
+            ];
+            mode.main.binding = {
+              "${mod}-h" = "focus left";
+              "${mod}-j" = "focus down";
+              "${mod}-k" = "focus up";
+              "${mod}-l" = "focus right";
+              "${mod}-shift-h" = "move left";
+              "${mod}-shift-j" = "move down";
+              "${mod}-shift-k" = "move up";
+              "${mod}-shift-l" = "move right";
+              "${mod}-comma" = "join-with left";
+              "${mod}-period" = "join-with right";
+              "${mod}-slash" = "layout tiles accordion";
+              "${mod}-f" = "fullscreen";
+              "${mod}-t" = "layout floating tiling";
+              "${mod}-w" = "close";
+              "${mod}-tab" = "workspace-back-and-forth";
+              "${mod}-r" = "mode resize";
+              "${mod}-enter" = "exec-and-forget open -na ${lib.escapeShellArg cfg.terminal}";
+              "${mod}-b" = "exec-and-forget open -a ${lib.escapeShellArg cfg.browser}";
+            }
+            // lib.listToAttrs (
+              lib.concatMap (n: [
+                (lib.nameValuePair "${mod}-${n}" "workspace ${n}")
+                (lib.nameValuePair "${mod}-shift-${n}" "move-node-to-workspace ${n}")
+              ]) workspaces
+            );
+            mode.resize.binding = {
+              h = "resize width -50";
+              j = "resize height +50";
+              k = "resize height -50";
+              l = "resize width +50";
+              esc = "mode main";
+              enter = "mode main";
+            };
+          };
+        };
+
+        services.sketchybar = {
+          enable = true;
+          extraPackages = [ config.services.aerospace.package ];
+          config = ''
+            sketchybar --bar position=top height=32 margin=8 y_offset=4 corner_radius=8 \
+              color=${argb "e6" c.base00} border_width=0 shadow=off
+
+            sketchybar --default \
+              icon.font="${cfg.font}:Bold:14.0" label.font="${cfg.font}:Bold:13.0" \
+              icon.color=${argb "ff" c.base05} label.color=${argb "ff" c.base05} \
+              padding_left=4 padding_right=4 label.padding_left=4 label.padding_right=4 \
+              icon.padding_left=4 icon.padding_right=4
+
+            sketchybar --add event aerospace_workspace_change
+            for ws in ${lib.concatStringsSep " " workspaces}; do
+              sketchybar --add item "space.$ws" left \
+                --subscribe "space.$ws" aerospace_workspace_change \
+                --set "space.$ws" label="$ws" icon.drawing=off \
+                  background.color=${argb "ff" c.base0D} background.corner_radius=6 \
+                  background.height=22 background.drawing=off \
+                  click_script="${aerospace} workspace $ws" \
+                  script="${workspacePlugin} $ws"
+            done
+
+            sketchybar --add item front_app left \
+              --subscribe front_app front_app_switched \
+              --set front_app icon.drawing=off label.color=${argb "ff" c.base0B} script="${frontAppPlugin}"
+
+            sketchybar --add item clock right \
+              --set clock icon.drawing=off update_freq=15 script="${clockPlugin}" \
+              --add item battery right \
+              --subscribe battery system_woke power_source_change \
+              --set battery update_freq=120 icon.color=${argb "ff" c.base0A} script="${batteryPlugin}"
+
+            sketchybar --update
+          '';
+        };
+
+        services.jankyborders = {
+          enable = true;
+          width = 5.0;
+          hidpi = true;
+          active_color = argb "ff" c.base0D;
+          inactive_color = argb "ff" c.base02;
+        };
+
+        system.defaults = {
+          # SketchyBar replaces the menu bar.
+          NSGlobalDomain._HIHideMenuBar = lib.mkDefault true;
+          # AeroSpace's advice: one Space set across displays, and Mission
+          # Control grouped by app, or its windows end up in the wrong place.
+          spaces.spans-displays = lib.mkDefault true;
+          dock.expose-group-apps = lib.mkDefault true;
+        };
+      };
+    };
+}
