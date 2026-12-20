@@ -221,11 +221,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1793529335,
-        "narHash": "sha256-GWR+dkJY0JVOWosfL1OW7QF8Hr/1s6lc8eaOFpGq9ts=",
+        "lastModified": 1797798321,
+        "narHash": "sha256-kKqa9fW6Fg0vRuFTFR+YvwD5ZtdKCi+pM0nS2LGU6SA=",
         "owner": "apetrovic6",
         "repo": "connect.hx",
-        "rev": "91c350fe191297e2036b2988bfec03b67f950074",
+        "rev": "7960881e225ff1b9122b622523788b2f68ea3869",
         "type": "github"
       },
       "original": {
