@@ -12,6 +12,14 @@
 #   Mod+T float/tile       Mod+R resize mode (h/j/k/l, Esc)    Mod+Tab last workspace
 #   Mod+Comma / Mod+Period join with the window left / right (niri's consume/expel)
 #   Mod+Slash              tiles <-> accordion
+#
+# windowManager = "spaceman" swaps AeroSpace for Spaceman (anoma.ly/spaceman), a
+# preview-stage tiler installed as a Homebrew cask (the host needs nix-homebrew).
+# Its keys are fixed and Option-based, mostly the same as above (Option+/ flips
+# the split, Option+Shift+F is fullscreen, Option+Shift+Space float/tile, `-`/`=`
+# resize); skhd adds Mod+Return, Mod+B and Mod+W, which Spaceman has none of.
+# Spaceman has no gap settings and no workspace-change hook, so SketchyBar drops
+# its workspace items there (Spaceman shows its own HUD).
 { self, ... }:
 {
   flake.darwinModules.desktop =
@@ -30,6 +38,8 @@
       sketchybar = lib.getExe' config.services.sketchybar.package "sketchybar";
       mod = cfg.modifier;
       workspaces = map toString (lib.range 1 9);
+      isAerospace = cfg.windowManager == "aerospace";
+      isSpaceman = cfg.windowManager == "spaceman";
 
       # Highlights the focused workspace. FOCUSED comes from AeroSpace's
       # exec-on-workspace-change trigger; at bar start it is empty, so ask.
@@ -58,6 +68,18 @@
     {
       options.magos.darwinDesktop = {
         enable = lib.mkEnableOption "the tiling desktop: AeroSpace, SketchyBar and JankyBorders";
+        windowManager = lib.mkOption {
+          type = lib.types.enum [
+            "aerospace"
+            "spaceman"
+          ];
+          default = "aerospace";
+          description = ''
+            The tiler. AeroSpace (nix-darwin service, configured here) or
+            Spaceman (Homebrew cask `anomaly-spaceman`, its own defaults; the
+            host must have nix-homebrew and homebrew.enable).
+          '';
+        };
         modifier = lib.mkOption {
           type = lib.types.enum [
             "alt"
@@ -115,7 +137,7 @@
       };
 
       config = lib.mkIf cfg.enable {
-        services.aerospace = {
+        services.aerospace = lib.mkIf isAerospace {
           enable = true;
           settings = {
             default-root-container-layout = "tiles";
@@ -180,7 +202,7 @@
 
         services.sketchybar = {
           enable = true;
-          extraPackages = [ config.services.aerospace.package ];
+          extraPackages = lib.optional isAerospace config.services.aerospace.package;
           config = ''
             # Flush with the top edge, like the native menu bar, so on a notched
             # display the notch sits in the bar's empty middle instead of over a
@@ -196,17 +218,18 @@
               padding_left=4 padding_right=4 label.padding_left=4 label.padding_right=4 \
               icon.padding_left=4 icon.padding_right=4
 
-            sketchybar --add event aerospace_workspace_change
-            for ws in ${lib.concatStringsSep " " workspaces}; do
-              sketchybar --add item "space.$ws" left \
-                --subscribe "space.$ws" aerospace_workspace_change \
-                --set "space.$ws" label="$ws" icon.drawing=off \
-                  background.color=${argb "ff" c.base0D} background.corner_radius=6 \
-                  background.height=22 background.drawing=off \
-                  click_script="${aerospace} workspace $ws" \
-                  script="${workspacePlugin} $ws"
-            done
-
+            ${lib.optionalString isAerospace ''
+              sketchybar --add event aerospace_workspace_change
+              for ws in ${lib.concatStringsSep " " workspaces}; do
+                sketchybar --add item "space.$ws" left \
+                  --subscribe "space.$ws" aerospace_workspace_change \
+                  --set "space.$ws" label="$ws" icon.drawing=off \
+                    background.color=${argb "ff" c.base0D} background.corner_radius=6 \
+                    background.height=22 background.drawing=off \
+                    click_script="${aerospace} workspace $ws" \
+                    script="${workspacePlugin} $ws"
+              done
+            ''}
             sketchybar --add item front_app left \
               --subscribe front_app front_app_switched \
               --set front_app icon.drawing=off label.color=${argb "ff" c.base0B} label.max_chars=32 \
@@ -219,6 +242,18 @@
               --set battery update_freq=120 icon.color=${argb "ff" c.base0A} script="${batteryPlugin}"
 
             sketchybar --update
+          '';
+        };
+
+        homebrew.casks = lib.mkIf isSpaceman [ "anomaly-spaceman" ];
+
+        # Spaceman binds no app launchers and no close; these mirror AeroSpace's.
+        services.skhd = lib.mkIf isSpaceman {
+          enable = true;
+          skhdConfig = ''
+            ${mod} - return : open -na ${lib.escapeShellArg cfg.terminal}
+            ${mod} - b : open -a ${lib.escapeShellArg cfg.browser}
+            ${mod} - w : osascript -e 'tell application "System Events" to keystroke "w" using command down'
           '';
         };
 
