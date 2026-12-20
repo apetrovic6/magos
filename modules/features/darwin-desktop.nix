@@ -129,8 +129,12 @@
               outer.left = 8;
               outer.right = 8;
               outer.bottom = 8;
-              # Room for the bar: the taller notched one plus the usual gap.
-              outer.top = cfg.notchBarHeight + 8;
+              # Room for the bar, measured from the top of the area windows may use.
+              # On the notched display that area starts below the menu bar strip,
+              # even with the menu bar hidden. barYOffset lifts the bar into the
+              # strip, so only the part hanging below it needs room:
+              # notchBarHeight + barYOffset (37 - 32 = 5), plus the usual gap.
+              outer.top = lib.max 0 (cfg.notchBarHeight + cfg.barYOffset) + 8;
             };
             exec-on-workspace-change = [
               "/bin/bash"
