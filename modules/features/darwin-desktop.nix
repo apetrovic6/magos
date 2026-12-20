@@ -21,7 +21,8 @@
 # resize). skhd adds Mod+Return, Mod+B and Mod+W, which Spaceman has none of. A
 # login agent starts it; it needs Accessibility, granted by hand once. Gaps are
 # shared (`gap`). Spaceman has no workspace-change hook, so SketchyBar polls
-# `spaceman ctl status` for its workspace items (within about a second).
+# `spaceman ctl status` for its workspace items, and skhd does Mod+1..9 and
+# Mod+Tab through `spaceman ctl` so the bar repaints at once.
 { self, ... }:
 {
   flake.darwinModules.desktop =
@@ -71,16 +72,25 @@
           outer = ${toString gap}
           top = ${toString topGap}
         ''
-        + lib.optionalString (cfg.spacemanBindings != { }) ''
+        + lib.optionalString (spacemanBindings != { }) ''
 
           [shortcuts.bindings]
           ${lib.concatStringsSep "\n" (
             lib.mapAttrsToList (
               chord: command: "${builtins.toJSON chord} = ${builtins.toJSON command}"
-            ) cfg.spacemanBindings
+            ) spacemanBindings
           )}
         ''
       );
+      # skhd switches workspaces (below), so the bar repaints the moment the
+      # switch is done instead of at its next poll; Spaceman lets go of those
+      # chords ("none" unbinds one; checked on 0.3.11). Its other switches
+      # (Mod+0, next/prev, trackpad swipes) still show within the poll.
+      switchKeys = lib.listToAttrs (map (n: lib.nameValuePair n "switch ${n}") workspaces) // {
+        tab = "back-and-forth";
+      };
+      spacemanBindings =
+        lib.mapAttrs' (key: _: lib.nameValuePair "${mod}+${key}" "none") switchKeys // cfg.spacemanBindings;
       spacemanUser = config.system.primaryUser;
       spacemanDir = "/Users/${spacemanUser}/Library/Application Support/Spaceman";
 
@@ -162,7 +172,10 @@
             in its config.toml; `spaceman config-check` lists the commands).
             Spaceman skips a built-in shortcut whose chord the current keyboard
             layout types a character with (Option+2 is `@` on some layouts);
-            binding the chord here takes it anyway.
+            binding the chord here takes it anyway. Mod+1..9 and Mod+Tab are
+            skhd's (they switch, then repaint the bar) and set to "none" here;
+            binding one of them again gives it back to Spaceman, and skhd's
+            binding then fires too.
           '';
         };
         gap = lib.mkOption {
@@ -317,8 +330,9 @@
                     background.height=22 background.drawing=off \
                     click_script="${spaceman} ctl switch $ws"
               done
+              sketchybar --add event spaceman_workspace_change
               sketchybar --add item spaceman_poll left \
-                --subscribe spaceman_poll front_app_switched \
+                --subscribe spaceman_poll front_app_switched spaceman_workspace_change \
                 --set spaceman_poll drawing=off update_freq=1 script="${spacemanWorkspacePlugin}"
             ''}
             sketchybar --add item front_app left \
@@ -371,6 +385,12 @@
             ${mod} - return : open -na ${lib.escapeShellArg cfg.terminal}
             ${mod} - b : open -a ${lib.escapeShellArg cfg.browser}
             ${mod} - w : osascript -e 'tell application "System Events" to keystroke "w" using command down'
+            ${lib.concatStringsSep "\n" (
+              lib.mapAttrsToList (
+                key: command:
+                "${mod} - ${key} : ${spaceman} ctl ${command}; ${sketchybar} --trigger spaceman_workspace_change"
+              ) switchKeys
+            )}
           '';
         };
 
