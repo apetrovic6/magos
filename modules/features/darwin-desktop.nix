@@ -87,6 +87,21 @@
           default = "JetBrainsMono Nerd Font";
           description = "Bar font family; it must be installed (fonts.packages).";
         };
+        barHeight = lib.mkOption {
+          type = lib.types.int;
+          default = 32;
+          description = "Bar height on displays without a notch.";
+        };
+        notchBarHeight = lib.mkOption {
+          type = lib.types.int;
+          default = 37;
+          description = ''
+            Bar height on a notched built-in display: the menu bar strip the notch
+            sits in (37 pt on the 14" and 16" MacBook Pros). The bar fills that
+            strip like the native menu bar, with its items left and right of the
+            notch (SketchyBar's notch_width, 200 pt by default).
+          '';
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -104,8 +119,8 @@
               outer.left = 8;
               outer.right = 8;
               outer.bottom = 8;
-              # Room for the bar.
-              outer.top = 40;
+              # Room for the bar: the taller notched one plus the usual gap.
+              outer.top = cfg.notchBarHeight + 8;
             };
             exec-on-workspace-change = [
               "/bin/bash"
@@ -153,8 +168,12 @@
           enable = true;
           extraPackages = [ config.services.aerospace.package ];
           config = ''
-            sketchybar --bar position=top height=32 margin=8 y_offset=4 corner_radius=8 \
-              color=${argb "e6" c.base00} border_width=0 shadow=off
+            # Flush with the top edge, like the native menu bar, so on a notched
+            # display the notch sits in the bar's empty middle instead of over a
+            # floating bar; items stay left and right of it.
+            sketchybar --bar position=top height=${toString cfg.barHeight} \
+              notch_display_height=${toString cfg.notchBarHeight} margin=0 y_offset=0 \
+              corner_radius=0 color=${argb "e6" c.base00} border_width=0 shadow=off
 
             sketchybar --default \
               icon.font="${cfg.font}:Bold:14.0" label.font="${cfg.font}:Bold:13.0" \
@@ -175,7 +194,8 @@
 
             sketchybar --add item front_app left \
               --subscribe front_app front_app_switched \
-              --set front_app icon.drawing=off label.color=${argb "ff" c.base0B} script="${frontAppPlugin}"
+              --set front_app icon.drawing=off label.color=${argb "ff" c.base0B} label.max_chars=32 \
+                script="${frontAppPlugin}"
 
             sketchybar --add item clock right \
               --set clock icon.drawing=off update_freq=15 script="${clockPlugin}" \
