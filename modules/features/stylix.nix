@@ -81,7 +81,7 @@
 
           targets.regreet = {
             enable = true;
-            useWallpaper = true;
+            image.enable = true;
           };
 
           targets.nixos-icons = {
