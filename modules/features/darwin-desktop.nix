@@ -15,11 +15,12 @@
 #
 # windowManager = "spaceman" swaps AeroSpace for Spaceman (anoma.ly/spaceman), a
 # preview-stage tiler installed as a Homebrew cask (the host needs nix-homebrew).
-# Its keys are fixed and Option-based, mostly the same as above (Option+/ flips
-# the split, Option+Shift+F is fullscreen, Option+Shift+Space float/tile, `-`/`=`
-# resize); skhd adds Mod+Return, Mod+B and Mod+W, which Spaceman has none of.
-# Spaceman has no gap settings and no workspace-change hook, so SketchyBar drops
-# its workspace items there (Spaceman shows its own HUD).
+# Its keys are fixed but for the Mod key, which its config.toml (written here on
+# every deploy) takes from `modifier`; they are mostly the same as above (Mod+/
+# flips the split, Mod+Shift+F is fullscreen, Mod+Shift+Space float/tile, `-`/`=`
+# resize). skhd adds Mod+Return, Mod+B and Mod+W, which Spaceman has none of. A
+# login agent starts it; it needs Accessibility, granted by hand once. Spaceman has no gap settings and no workspace-change hook, so
+# SketchyBar drops its workspace items there (Spaceman shows its own HUD).
 { self, ... }:
 {
   flake.darwinModules.desktop =
@@ -40,6 +41,22 @@
       workspaces = map toString (lib.range 1 9);
       isAerospace = cfg.windowManager == "aerospace";
       isSpaceman = cfg.windowManager == "spaceman";
+
+      # Spaceman's own config file. Its onboarding writes one with Ctrl+Option
+      # as the modifier; this replaces it on every deploy (a copy, not a store
+      # symlink: Spaceman's settings may write it, and changes there last only
+      # until the next deploy). It reloads the file when it changes. The keys
+      # were checked with `spaceman config-check` (0.3.11).
+      spacemanConfig = pkgs.writeText "spaceman-config.toml" ''
+        # Written by magos (darwin-desktop.nix) on every deploy: change
+        # magos.darwinDesktop there, not here.
+        version = 1
+
+        [shortcuts]
+        modifier = "${mod}"
+      '';
+      spacemanUser = config.system.primaryUser;
+      spacemanDir = "/Users/${spacemanUser}/Library/Application Support/Spaceman";
 
       # Highlights the focused workspace. FOCUSED comes from AeroSpace's
       # exec-on-workspace-change trigger; at bar start it is empty, so ask.
@@ -76,8 +93,9 @@
           default = "aerospace";
           description = ''
             The tiler. AeroSpace (nix-darwin service, configured here) or
-            Spaceman (Homebrew cask `anomaly-spaceman`, its own defaults; the
-            host must have nix-homebrew and homebrew.enable).
+            Spaceman (Homebrew cask `anomaly-spaceman`, its own defaults but the
+            modifier; the host must have nix-homebrew, homebrew.enable and
+            system.primaryUser, whose config.toml this writes).
           '';
         };
         modifier = lib.mkOption {
@@ -87,7 +105,7 @@
             "ctrl"
           ];
           default = "alt";
-          description = "AeroSpace's Mod key. Option by default: Cmd is macOS's own.";
+          description = "The tiler's Mod key, AeroSpace's or Spaceman's. Option by default: Cmd is macOS's own.";
         };
         terminal = lib.mkOption {
           type = lib.types.str;
@@ -246,6 +264,32 @@
         };
 
         homebrew.casks = lib.mkIf isSpaceman [ "anomaly-spaceman" ];
+
+        # The cask installs the app; nothing else starts it. `open -g` is a
+        # no-op when it already runs, and keeps it in the background.
+        launchd.user.agents.spaceman = lib.mkIf isSpaceman {
+          serviceConfig = {
+            ProgramArguments = [
+              "/usr/bin/open"
+              "-g"
+              "-a"
+              "/Applications/Spaceman.app"
+            ];
+            RunAtLoad = true;
+            LimitLoadToSessionType = "Aqua";
+          };
+        };
+
+        system.activationScripts.postActivation.text = lib.mkIf isSpaceman (
+          lib.mkAfter ''
+            echo "writing Spaceman's config.toml..." >&2
+            install -d -m 700 -o ${spacemanUser} -g staff ${lib.escapeShellArg spacemanDir}
+            if ! cmp -s ${spacemanConfig} ${lib.escapeShellArg "${spacemanDir}/config.toml"}; then
+              install -m 600 -o ${spacemanUser} -g staff ${spacemanConfig} \
+                ${lib.escapeShellArg "${spacemanDir}/config.toml"}
+            fi
+          ''
+        );
 
         # Spaceman binds no app launchers and no close; these mirror AeroSpace's.
         services.skhd = lib.mkIf isSpaceman {
