@@ -13,7 +13,7 @@ in
 
       # Pinned: see the nixpkgs-opencode comment in flake.nix. Without this the
       # wrapper defaults to pkgs.opencode, built against a bun that breaks it.
-      package = inputs.nixpkgs-opencode.legacyPackages.${pkgs.system}.opencode;
+      package = inputs.nixpkgs-opencode.legacyPackages.${pkgs.stdenv.hostPlatform.system}.opencode;
 
       settings = {
         mcp = {

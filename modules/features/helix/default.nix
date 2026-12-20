@@ -261,10 +261,10 @@ let
       rstmlRuntime = pkgs.runCommand "helix-runtime-rstml" { } ''
         mkdir -p $out/grammars $out/queries/rstml
         cp ${
-          inputs.tree-sitter-rstml.packages.${pkgs.system}.tree-sitter-grammars.rstml
+          inputs.tree-sitter-rstml.packages.${pkgs.stdenv.hostPlatform.system}.tree-sitter-grammars.rstml
         }/parser $out/grammars/rstml.so
         cp ${
-          inputs.tree-sitter-rstml.packages.${pkgs.system}.tree-sitter-grammars.rstml
+          inputs.tree-sitter-rstml.packages.${pkgs.stdenv.hostPlatform.system}.tree-sitter-grammars.rstml
         }/queries/*.scm $out/queries/rstml/
       '';
 
