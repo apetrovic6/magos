@@ -304,20 +304,35 @@ let
       # re-seeds and a repeat launch does not. `cp -L` dereferences the linkFarm
       # symlinks and `--no-preserve=mode` plus the chmod makes the copies
       # writable, so nothing helix touches points back at the store.
-      seedSteelHome = pkgs.writeShellScript "helix-seed-steel-home" ''
-        if [ -z "''${STEEL_HOME:-}" ]; then
-          STEEL_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/helix-steel"
-          export STEEL_HOME
-          stamp="$STEEL_HOME/.nix-store-path"
-          if [ "$(cat "$stamp" 2>/dev/null)" != "${steelHome}" ]; then
-            rm -rf "$STEEL_HOME"
-            mkdir -p "$STEEL_HOME"
-            cp -RL --no-preserve=mode "${steelHome}/." "$STEEL_HOME/"
-            chmod -R u+w "$STEEL_HOME"
-            printf '%s' "${steelHome}" > "$stamp"
+      #
+      # GNU coreutils by absolute path: `--no-preserve` is GNU-only, and on
+      # macOS a bare `cp` is BSD's, which rejects it and copies nothing. The
+      # stamp is written only after a complete copy. Before, a failed copy
+      # still wrote it, every later launch skipped the seed, and helix started
+      # with an empty cogs dir ("No such file or directory ... cogs/oil/oil.scm").
+      seedSteelHome =
+        let
+          cu = "${pkgs.coreutils}/bin";
+        in
+        pkgs.writeShellScript "helix-seed-steel-home" ''
+          if [ -z "''${STEEL_HOME:-}" ]; then
+            STEEL_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/helix-steel"
+            export STEEL_HOME
+            # Not .nix-store-path any more: that name was written by the old,
+            # failing copy too, so a stale one would match and skip the seed.
+            stamp="$STEEL_HOME/.seeded-from"
+            if [ "$(${cu}/cat "$stamp" 2>/dev/null)" != "${steelHome}" ]; then
+              ${cu}/rm -rf "$STEEL_HOME"
+              if ${cu}/mkdir -p "$STEEL_HOME" \
+                && ${cu}/cp -RL --no-preserve=mode "${steelHome}/." "$STEEL_HOME/" \
+                && ${cu}/chmod -R u+w "$STEEL_HOME"; then
+                printf '%s' "${steelHome}" > "$stamp"
+              else
+                echo "helix: could not seed $STEEL_HOME from ${steelHome}; plugins stay missing, the next launch retries" >&2
+              fi
+            fi
           fi
-        fi
-      '';
+        '';
     in
     inputs.wrapper-modules.wrappers.helix.wrap {
       pkgs = hxPkgs;
