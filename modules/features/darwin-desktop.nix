@@ -92,6 +92,16 @@
           default = 32;
           description = "Bar height on displays without a notch.";
         };
+        barYOffset = lib.mkOption {
+          type = lib.types.int;
+          default = -32;
+          description = ''
+            SketchyBar's y_offset. -32 puts the bar into the top strip on genetor's
+            notched display (measured there, 2026-12-20): with the menu bar hidden,
+            SketchyBar otherwise draws it one strip lower. Unverified on an external
+            display; set it per machine if the bar lands wrong there.
+          '';
+        };
         notchBarHeight = lib.mkOption {
           type = lib.types.int;
           default = 37;
@@ -172,7 +182,8 @@
             # display the notch sits in the bar's empty middle instead of over a
             # floating bar; items stay left and right of it.
             sketchybar --bar position=top height=${toString cfg.barHeight} \
-              notch_display_height=${toString cfg.notchBarHeight} margin=0 y_offset=0 \
+              notch_display_height=${toString cfg.notchBarHeight} margin=0 \
+              y_offset=${toString cfg.barYOffset} \
               corner_radius=0 color=${argb "e6" c.base00} border_width=0 shadow=off
 
             sketchybar --default \
