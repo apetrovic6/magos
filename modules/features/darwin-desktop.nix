@@ -19,8 +19,9 @@
 # every deploy) takes from `modifier`; they are mostly the same as above (Mod+/
 # flips the split, Mod+Shift+F is fullscreen, Mod+Shift+Space float/tile, `-`/`=`
 # resize). skhd adds Mod+Return, Mod+B and Mod+W, which Spaceman has none of. A
-# login agent starts it; it needs Accessibility, granted by hand once. Spaceman has no gap settings and no workspace-change hook, so
-# SketchyBar drops its workspace items there (Spaceman shows its own HUD).
+# login agent starts it; it needs Accessibility, granted by hand once. Gaps are
+# shared (`gap`). Spaceman has no workspace-change hook, so SketchyBar drops its
+# workspace items there (Spaceman shows its own HUD).
 { self, ... }:
 {
   flake.darwinModules.desktop =
@@ -42,11 +43,20 @@
       isAerospace = cfg.windowManager == "aerospace";
       isSpaceman = cfg.windowManager == "spaceman";
 
+      # Both tilers' gaps. The top one makes room for the bar, measured from
+      # the top of the area windows may use. On the notched display that area
+      # starts below the menu bar strip, even with the menu bar hidden.
+      # barYOffset lifts the bar into the strip, so only the part hanging below
+      # it needs room: notchBarHeight + barYOffset (37 - 32 = 5), plus the gap.
+      gap = cfg.gap;
+      topGap = lib.max 0 (cfg.notchBarHeight + cfg.barYOffset) + gap;
+
       # Spaceman's own config file. Its onboarding writes one with Ctrl+Option
       # as the modifier; this replaces it on every deploy (a copy, not a store
       # symlink: Spaceman's settings may write it, and changes there last only
       # until the next deploy). It reloads the file when it changes. The keys
-      # were checked with `spaceman config-check` (0.3.11).
+      # were checked with `spaceman config-check` (0.3.11); [settings.gaps] is
+      # not in its docs, only in that check's list of valid keys.
       spacemanConfig = pkgs.writeText "spaceman-config.toml" (
         ''
           # Written by magos (darwin-desktop.nix) on every deploy: change
@@ -55,6 +65,11 @@
 
           [shortcuts]
           modifier = "${mod}"
+
+          [settings.gaps]
+          inner = ${toString gap}
+          outer = ${toString gap}
+          top = ${toString topGap}
         ''
         + lib.optionalString (cfg.spacemanBindings != { }) ''
 
@@ -132,6 +147,15 @@
             binding the chord here takes it anyway.
           '';
         };
+        gap = lib.mkOption {
+          # Spaceman takes 0 to 48 px.
+          type = lib.types.ints.between 0 48;
+          default = 10;
+          description = ''
+            Gap between windows and at the screen edges, for either tiler. The
+            top edge adds the part of the bar below the menu bar strip.
+          '';
+        };
         terminal = lib.mkOption {
           type = lib.types.str;
           default = "Ghostty";
@@ -189,17 +213,12 @@
             enable-normalization-opposite-orientation-for-nested-containers = true;
             accordion-padding = 30;
             gaps = {
-              inner.horizontal = 8;
-              inner.vertical = 8;
-              outer.left = 8;
-              outer.right = 8;
-              outer.bottom = 8;
-              # Room for the bar, measured from the top of the area windows may use.
-              # On the notched display that area starts below the menu bar strip,
-              # even with the menu bar hidden. barYOffset lifts the bar into the
-              # strip, so only the part hanging below it needs room:
-              # notchBarHeight + barYOffset (37 - 32 = 5), plus the usual gap.
-              outer.top = lib.max 0 (cfg.notchBarHeight + cfg.barYOffset) + 8;
+              inner.horizontal = gap;
+              inner.vertical = gap;
+              outer.left = gap;
+              outer.right = gap;
+              outer.bottom = gap;
+              outer.top = topGap;
             };
             exec-on-workspace-change = [
               "/bin/bash"
