@@ -54,6 +54,12 @@
         stylix = {
           enable = true;
           autoEnable = true;
+          # stylix's master still says release 26.11 while NixOS and Home
+          # Manager are on 27.05 (2026-12-21), so every evaluation warned
+          # about mismatched versions. Drop this once stylix's
+          # stylix/release.nix matches `lib.trivial.release`. Forwarded to
+          # Home Manager by stylix's integration.
+          enableReleaseChecks = false;
 
           polarity = cfg.polarity;
           # base16Scheme = mkIf cfg.base16Scheme.
