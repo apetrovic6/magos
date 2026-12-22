@@ -11,9 +11,12 @@ in
     packages.opencode = inputs.wrapper-modules.wrappers.opencode.wrap {
       inherit pkgs;
 
-      # Pinned: see the nixpkgs-opencode comment in flake.nix. Without this the
-      # wrapper defaults to pkgs.opencode, built against a bun that breaks it.
-      package = inputs.nixpkgs-opencode.legacyPackages.${pkgs.stdenv.hostPlatform.system}.opencode;
+      # From llm-agents.nix, like pi, omp and agy: upstream's own release
+      # binary, bun runtime included. Not pkgs.opencode, which nixpkgs builds
+      # with its own bun: bun 1.4.2 broke every prompt (TypeError evaluating
+      # 'a.name' at SystemPrompt.environment), which is why this was pinned to
+      # nixpkgs 8ce4ef6c (opencode 1.18.29, bun 1.3.13) until 2026-12.
+      package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode;
 
       settings = {
         mcp = {
